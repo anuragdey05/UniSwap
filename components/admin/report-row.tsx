@@ -14,13 +14,12 @@ type Choice = { button: string; title: string; effect: string; done: string; dan
 function choicesFor(report: Report): Record<ReportDecision, Choice> {
   const name = report.person?.name ?? "this student";
   const paused = report.decisions.includes("cancel_deal");
-  // A decision about anything but the deal itself lets a paused deal carry on.
   const resumes = paused ? " The deal is no longer paused, and goes back to waiting for the handoff." : "";
   return {
     complete_deal: { button: "Complete the deal", title: "Complete this deal?", effect: "The item is marked as sold, and both students can leave a review.", done: "Deal completed" },
     cancel_deal: { button: "Cancel the deal", title: "Cancel this deal?", effect: "The sale is called off for both students.", done: "Deal cancelled", danger: true },
     remove_listing: { button: "Remove listing", title: "Remove this listing?", effect: `${report.listing?.title ?? "The item"} is taken down and the seller is told.`, done: "Listing removed", danger: true },
-    suspend_person: { button: `Suspend ${name}`, title: `Suspend ${name}?`, effect: `They can't use UniSwap any more. Their listings are taken down and their open offers are withdrawn.${resumes}`, done: `${name} is suspended`, danger: true },
+    suspend_person: { button: `Suspend ${name}`, title: `Suspend ${name}?`, effect: `They can't use UniSwap any more. Their listings are taken down, their open offers are withdrawn and their open deals are cancelled${paused ? ", including this one" : ""}. Other deals stay open if someone has already confirmed the handoff.`, done: `${name} is suspended`, danger: true },
     dismiss: { button: "Dismiss report", title: "Dismiss this report?", effect: `Nothing happens to ${name}.${resumes}`, done: "Report dismissed" },
   };
 }

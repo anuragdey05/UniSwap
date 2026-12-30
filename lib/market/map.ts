@@ -172,9 +172,8 @@ function reportDecisions(r: B.Report): ReportDecision[] {
 }
 
 export async function toReport(r: B.Report, viewerId: string, sign: SignPhoto): Promise<Report> {
-  const myPart = r.person?.id === viewerId ? "reported" : r.reporter.id === viewerId ? "reporter" : null;
-  // An admin who is reported must not learn from this page who reported them.
-  const hidden = myPart === "reported";
+  const myPart = r.person?.id === viewerId ? "reported" : r.reporter?.id === viewerId ? "reporter" : null;
+  // The database leaves out the reporter and details when the viewer is the one reported.
   return {
     id: r.id,
     about: r.dealId ? "deal" : r.listing ? "listing" : "person",
@@ -189,8 +188,8 @@ export async function toReport(r: B.Report, viewerId: string, sign: SignPhoto): 
       category: toCategory(r.listing.category),
     },
     person: r.person && await toPerson(r.person, sign),
-    reporter: hidden ? null : await toPerson(r.reporter, sign),
-    details: hidden ? null : r.details,
+    reporter: r.reporter && await toPerson(r.reporter, sign),
+    details: r.details,
     myPart,
     decisions: myPart ? [] : reportDecisions(r),
   };
