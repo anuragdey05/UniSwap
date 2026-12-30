@@ -173,13 +173,69 @@ test("an admin can't decide a report they filed or a deal they are part of", asy
   assert.equal(code(await boss.resolveReport(against.id, "dismiss")), "not_allowed");
 });
 
-test("a suspended seller's item does not go back on sale", async () => {
+test("an admin can't learn who reported them", async () => {
+  const [boss, second, reporter] = [await admin(), await admin(), await db.person()];
+  value(await reporter.submitReport({ userId: boss.id }, "harassment", "Told me to pay extra"));
+  const seenBy = async (viewer: typeof boss, status: "open" | "dismissed") =>
+    value(await viewer.listReports({ status })).items.find((r) => r.person?.id === boss.id)!;
+  let own = await seenBy(boss, "open");
+  assert.deepEqual([own.reporter, own.details, own.reason], [null, null, "harassment"]);
+  const full = await seenBy(second, "open");
+  assert.deepEqual([full.reporter?.id, full.details], [reporter.id, "Told me to pay extra"]);
+  value(await second.resolveReport(full.id, "dismiss"));
+  own = await seenBy(boss, "dismissed");
+  assert.deepEqual([own.reporter, own.details], [null, null]);
+});
+
+test("suspending someone cancels their open deals, except where the item may have changed hands", async () => {
+  const [boss, crook, a, b, c, d] = [
+    await admin(), await db.person(), await db.person(), await db.person(), await db.person(), await db.person(),
+  ];
+  const sell = async (seller: typeof crook, buyer: typeof crook) => {
+    const listing = await db.fixedPrice(seller);
+    return { listing, deal: value(await buyer.buyNow(listing.id)) };
+  };
+  const reported = await sell(crook, a);
+  const waiting = await sell(b, crook);
+  const handedOver = await sell(crook, c);
+  const disputed = await sell(crook, d);
+  value(await crook.confirmHandoff(reported.deal.id));
+  value(await a.submitReport({ dealId: reported.deal.id }, "scam"));
+  value(await c.confirmHandoff(handedOver.deal.id));
+  value(await d.submitReport({ dealId: disputed.deal.id }, "no_show"));
+
+  const report = value(await boss.listReports()).items.find((r) => r.dealId === reported.deal.id)!;
+  value(await boss.resolveReport(report.id, "suspend_person"));
+
+  // The reported deal goes even though one side had confirmed.
+  assert.equal(value(await a.getDeal(reported.deal.id)).status, "cancelled");
+  assert.equal(value(await b.getDeal(waiting.deal.id)).status, "cancelled");
+  assert.equal(value(await d.getDeal(disputed.deal.id)).status, "cancelled");
+  assert.equal(value(await c.getDeal(handedOver.deal.id)).status, "pending_handoff");
+  // The honest seller's item is for sale again; the suspended seller's is not.
+  assert.equal(value(await b.getListing(waiting.listing.id)).status, "published");
+  assert.equal(code(await a.getListing(reported.listing.id)), "not_found");
+  const open = value(await boss.listReports()).items.map((r) => r.dealId);
+  assert.ok(!open.includes(disputed.deal.id) && !open.includes(reported.deal.id));
+});
+
+test("suspending over a finished deal leaves it finished", async () => {
   const [boss, seller, buyer] = [await admin(), await db.person(), await db.person()];
+  const deal = value(await buyer.buyNow((await db.fixedPrice(seller)).id));
+  value(await seller.confirmHandoff(deal.id));
+  value(await buyer.confirmHandoff(deal.id));
+  value(await buyer.submitReport({ dealId: deal.id }, "misleading"));
+  const report = value(await boss.listReports()).items.find((r) => r.dealId === deal.id)!;
+  value(await boss.resolveReport(report.id, "suspend_person"));
+  assert.equal(value(await buyer.getDeal(deal.id)).status, "completed");
+});
+
+test("a suspended seller's item does not go back on sale", async () => {
+  const [seller, buyer] = [await db.person(), await db.person()];
   const listing = await db.fixedPrice(seller);
   const deal = value(await buyer.buyNow(listing.id));
-  value(await buyer.submitReport({ userId: seller.id }, "scam"));
-  const report = value(await boss.listReports()).items.find((r) => r.person?.id === seller.id)!;
-  value(await boss.resolveReport(report.id, "suspend_person"));
+  // Suspended from the dashboard, which leaves the deal open.
+  await db.sql("update public.profiles set status = 'suspended' where user_id = $1", [seller.id]);
   value(await buyer.cancelDeal(deal.id, "Seller was suspended"));
   assert.deepEqual(await db.sql("select status from public.listings where id = $1", [listing.id]), [{ status: "removed" }]);
 });
