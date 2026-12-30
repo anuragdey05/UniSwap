@@ -54,6 +54,13 @@ jobs:
     name: Database migrations and tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 2s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,6 +74,15 @@ jobs:
         run: npx supabase db start
       - run: npm run db:lint
       - run: npm run db:test
+      - name: Marketplace tests, with simultaneous bids
+        run: npm run test:backend --if-present
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+      - name: Generated types match the migrations
+        if: hashFiles('lib/database.types.ts') != ''
+        run: |
+          npm run db:types
+          git diff --exit-code lib/database.types.ts
 
   end-to-end:
     name: Browser tests
