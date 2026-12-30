@@ -265,9 +265,11 @@ export type ReportStatus = "open" | "resolved" | "dismissed";
 export type Report = {
   id: string;
   reason: ReportReason;
+  /** Null when there are none, or when the report is about the admin asking. */
   details: string | null;
   status: ReportStatus;
-  reporter: Person;
+  /** Null when the report is about the admin asking. */
+  reporter: Person | null;
   listing: ListingSummary | null;
   person: Person | null;
   dealId: string | null;
