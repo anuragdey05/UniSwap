@@ -3,8 +3,9 @@ import { contentSecurityPolicy } from "@/lib/security/csp";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { updateSession } from "@/lib/supabase/proxy";
 
-// Everything else needs a signed-in student. /api/cron checks its own secret.
-const PUBLIC_PATHS = ["/login", "/auth", "/api/cron"];
+// Everything else needs a signed-in student. /api/cron checks its own secret, and
+// /api/health tells the deployment test only whether the app is up.
+const PUBLIC_PATHS = ["/login", "/auth", "/api/cron", "/api/health"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));

@@ -28,5 +28,5 @@
 | Secure password change | on | Same reason |
 | Sign-ins and verifications | 150 per 5 minutes per address | Students share campus Wi-Fi addresses |
 | Token refreshes | 1,800 per 5 minutes per address | Same reason |
-| Emails | 300 per hour | Needs your own SMTP service |
+| Emails | 1,500 per hour | Needs your own SMTP service |
 | CAPTCHA | Turnstile | Turn on once the login page sends its token |
