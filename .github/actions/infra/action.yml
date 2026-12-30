@@ -1,0 +1,29 @@
+name: Connect to the infrastructure
+description: Prepares Terraform and its private state in Cloudflare R2, and can export its outputs to later steps.
+
+inputs:
+  cloudflare-api-token:
+    required: true
+  cloudflare-account-id:
+    required: true
+  export-outputs:
+    description: Set to "true" to pass the outputs to later steps as environment variables.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+      with:
+        terraform_version: 1.17.3
+        terraform_wrapper: false
+    - name: Open the state
+      shell: bash
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
+      run: scripts/open-state.sh
+    - name: Export outputs
+      if: inputs.export-outputs == 'true'
+      shell: bash
+      run: scripts/export-outputs.sh

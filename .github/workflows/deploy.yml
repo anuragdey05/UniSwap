@@ -1,0 +1,109 @@
+name: Deploy
+
+# Runs after the checks pass on main. The order protects the live site:
+# build, back up, migrate, deploy to a hidden address, test it, then switch over.
+# Migrations go first, so each one must also work with the version that is still live.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+
+jobs:
+  production:
+    # DEPLOY_ENABLED is switched on once the infrastructure exists.
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      VERCEL: npx --yes vercel@69.11.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      # Dependencies run their own code during a build, so passwords are loaded after it.
+      - name: Read the website's settings
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
+        run: |
+          project="$(curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" https://api.vercel.com/v9/projects/uniswap-campus)"
+          VERCEL_ORG_ID="$(jq -er .accountId <<<"$project")"
+          VERCEL_PROJECT_ID="$(jq -er .id <<<"$project")"
+          export VERCEL_ORG_ID VERCEL_PROJECT_ID
+          printf 'VERCEL_ORG_ID=%s\nVERCEL_PROJECT_ID=%s\n' "$VERCEL_ORG_ID" "$VERCEL_PROJECT_ID" >> "$GITHUB_ENV"
+          $VERCEL pull --yes --environment=production
+      - name: Build
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          SENTRY_RELEASE: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: $VERCEL build --prod
+
+      - uses: ./.github/actions/infra
+        with:
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          export-outputs: "true"
+
+      - name: Back up before changing the database
+        run: |
+          file="$(date -u +%Y-%m-%dT%H%M%SZ)-before-deploy.sql.gz"
+          scripts/backup.sh "$file"
+          scripts/upload-backup.sh "$file"
+
+      - name: Migrate the database
+        env:
+          COLLEGE_NAME: ${{ vars.COLLEGE_NAME }}
+          COLLEGE_DOMAIN: ${{ vars.COLLEGE_DOMAIN }}
+        run: |
+          : "${COLLEGE_NAME:?add this variable in the repository settings}"
+          npx supabase db push --remote="$DATABASE_URL" --yes
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v college_name="$COLLEGE_NAME" -v college_domain="$COLLEGE_DOMAIN" \
+            -f supabase/college.sql -f supabase/categories.sql
+
+      - name: Deploy to a hidden address
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
+        run: |
+          url="$($VERCEL deploy --prebuilt --prod --skip-domain --archive=tgz --json | jq -er '.url // .deployment.url')"
+          echo "NEW_URL=https://${url#https://}" >> "$GITHUB_ENV"
+
+      - name: Test the new version
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ env.VERCEL_BYPASS_SECRET }}
+        run: scripts/smoke.sh "$NEW_URL" --with-database
+
+      - name: Switch the site to it
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
+        run: $VERCEL promote "$NEW_URL" --yes --timeout=5m
+
+      - name: Test the live site
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
+        run: |
+          scripts/smoke.sh "$SITE_URL" --with-database || {
+            echo "::error::The live site failed its test, so the previous version is going back."
+            $VERCEL rollback --yes --timeout=5m
+            exit 1
+          }

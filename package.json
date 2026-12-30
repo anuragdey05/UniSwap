@@ -20,6 +20,7 @@
   "dependencies": {
     "@fontsource-variable/archivo": "^6.0.2",
     "@phosphor-icons/react": "^2.1.10",
+    "@sentry/nextjs": "11.30.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
     "aws4fetch": "^1.0.20",
@@ -37,5 +38,10 @@
     "typescript": "^5.7.0",
     "supabase": "3.8.0",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@sentry/bundler-plugins": {
+      "glob": "^15.0.20"
+    }
   }
 }

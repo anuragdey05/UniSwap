@@ -6,6 +6,12 @@ coverage/
 *.log
 *.tsbuildinfo
 .DS_Store
+
+# Terraform
+.terraform/
+*.tfstate*
+*.tfplan
+.vercel/
 test-results/
 playwright-report/
 supabase/.temp/

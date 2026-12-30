@@ -1,0 +1,60 @@
+name: Backup
+
+# Every night, and once a week the newest backup is restored into an empty database to prove it works.
+on:
+  schedule:
+    - cron: "17 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Packages are installed before any password is loaded.
+      - name: Decide whether to test a restore
+        run: |
+          if [[ "$(date -u +%u)" == 7 || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "DRILL=true" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.DRILL == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Start an empty database for the test
+        if: env.DRILL == 'true'
+        run: |
+          npm ci
+          npx supabase db start
+
+      - uses: ./.github/actions/infra
+        with:
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          export-outputs: "true"
+      - name: Back up and store
+        run: |
+          file="$(date -u +%Y-%m-%dT%H%M%SZ).sql.gz"
+          scripts/backup.sh "$file"
+          scripts/upload-backup.sh "$file"
+          echo "BACKUP_FILE=$file" >> "$GITHUB_ENV"
+
+      - name: Prove that the backup restores
+        if: env.DRILL == 'true'
+        run: |
+          DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres \
+            scripts/restore.sh "$BACKUP_FILE" --replace-all-data
+
+      - if: always()
+        run: scripts/heartbeat.sh ${{ job.status == 'success' && 'ok' || 'error' }}
