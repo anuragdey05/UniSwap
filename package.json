@@ -7,26 +7,36 @@
     "build": "next build",
     "start": "next start",
     "check": "next typegen && tsc --noEmit",
+    "test:unit": "node --test \"tests/unit/*.test.ts\"",
+    "test:backend": "node --test \"tests/db/*.test.ts\"",
+    "test:e2e": "bash scripts/e2e.sh",
     "db:start": "supabase db start",
     "db:reset": "supabase db reset",
     "db:lint": "supabase db lint --schema public,private --level error --fail-on error",
-    "db:test": "supabase test db"
+    "db:test": "supabase test db",
+    "db:types": "supabase gen types --local --schema public > lib/database.types.ts && npx --yes oxfmt@0.85.0 lib/database.types.ts",
+    "test": "vitest run && npm run test:unit --if-present"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.2",
     "@phosphor-icons/react": "^2.1.10",
     "@sentry/nextjs": "11.30.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
-    "geist": "^1.8.2",
+    "aws4fetch": "^1.0.20",
     "next": "16.5.3",
     "react": "19.2.9",
     "react-dom": "19.2.9"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@types/node": "^22.10.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "pg": "^8.23.1",
+    "typescript": "^5.7.0",
     "supabase": "3.8.0",
-    "typescript": "^5.7.0"
+    "vitest": "^5.1.2"
   }
 }

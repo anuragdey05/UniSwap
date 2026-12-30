@@ -12,3 +12,7 @@ coverage/
 *.tfstate*
 *.tfplan
 .vercel/
+test-results/
+playwright-report/
+supabase/.temp/
+supabase/.branches/
