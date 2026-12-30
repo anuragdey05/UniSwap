@@ -46,10 +46,16 @@ cp .env.example .env.local   # add your Supabase URL and publishable key
 ```
 
 1. Apply the SQL in `supabase/migrations` to a Supabase project.
-2. Set your college name and email domain in `supabase/seed.sql`, then run it.
+2. Run `supabase/categories.sql`, then set your college name and email domain in `supabase/seed.sql` and run it.
 3. Start the app with `npm run dev`.
 
 Run `npm run check` and `npm run build` before committing.
+
+### Backend tests
+
+`npm run test:backend` runs every marketplace rule, including simultaneous bids and purchases, against a throwaway database. It needs any Postgres 16 or later that allows creating databases and extensions, at `TEST_DATABASE_URL` (default `postgres://postgres@127.0.0.1:5432/postgres`). `npm run db:test` checks access rules on a local Supabase, which needs Docker.
+
+After changing a migration, regenerate `lib/database.types.ts` with `npm run db:types`.
 
 ## Roadmap
 

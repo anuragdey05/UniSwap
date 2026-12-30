@@ -7,10 +7,13 @@
     "build": "next build",
     "start": "next start",
     "check": "tsc --noEmit",
+    "test:unit": "node --test \"tests/unit/*.test.ts\"",
+    "test:backend": "node --test \"tests/db/*.test.ts\"",
     "db:start": "supabase db start",
     "db:reset": "supabase db reset",
     "db:lint": "supabase db lint --schema public,private --level error --fail-on error",
     "db:test": "supabase test db",
+    "db:types": "supabase gen types --local --schema public > lib/database.types.ts && npx --yes oxfmt@0.85.0 lib/database.types.ts",
     "test": "vitest run && npm run test:unit --if-present"
   },
   "dependencies": {
@@ -24,10 +27,12 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "supabase": "3.8.0",
+    "pg": "^8.23.1",
     "typescript": "^5.7.0",
+    "supabase": "3.8.0",
     "vitest": "^5.1.2"
   }
 }
