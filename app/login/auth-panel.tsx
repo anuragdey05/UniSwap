@@ -3,23 +3,13 @@
 import { useEffect, useState, useTransition } from "react";
 import { TextField } from "@/components/ui/field";
 import { HumanCheck, humanCheckRequired } from "@/lib/auth/human-check";
-import { collegeDomain, continueWithUniversity, sendCode, signInMethod, verifyCode, type SignInResult } from "@/lib/auth/sign-in";
+import { collegeDomain, continueWithUniversity, pageAfterSignIn, sendCode, signInMethod, verifyCode, type SignInResult } from "@/lib/auth/sign-in";
 
 const RESEND_SECONDS = 60;
 const offline: SignInResult = { ok: false, message: "That didn't go through. Check your connection and try again." };
 
-/** The page the student came for, or home when the address points anywhere else. */
-function safeDestination(next: string) {
-  try {
-    const url = new URL(next, window.location.origin);
-    return url.origin === window.location.origin ? url.pathname + url.search : "/";
-  } catch {
-    return "/";
-  }
-}
-
-export function AuthPanel({ initialError, nonce, next }: { initialError?: string; nonce?: string; next: string }) {
-  return signInMethod === "email" ? <EmailSignIn initialError={initialError} nonce={nonce} next={next} /> : <UniversitySignIn initialError={initialError} />;
+export function AuthPanel({ initialError, nonce }: { initialError?: string; nonce?: string }) {
+  return signInMethod === "email" ? <EmailSignIn initialError={initialError} nonce={nonce} /> : <UniversitySignIn initialError={initialError} />;
 }
 
 function UniversitySignIn({ initialError }: { initialError?: string }) {
@@ -41,7 +31,7 @@ function UniversitySignIn({ initialError }: { initialError?: string }) {
   );
 }
 
-function EmailSignIn({ initialError, nonce, next }: { initialError?: string; nonce?: string; next: string }) {
+function EmailSignIn({ initialError, nonce }: { initialError?: string; nonce?: string }) {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState(initialError);
@@ -75,7 +65,7 @@ function EmailSignIn({ initialError, nonce, next }: { initialError?: string; non
     setError(undefined);
     setTask("verify");
     const result = await verifyCode(email, code).catch(() => offline);
-    if (result.ok) return window.location.assign(safeDestination(next));
+    if (result.ok) return window.location.assign(pageAfterSignIn());
     setTask(null);
     setError(result.message);
   }

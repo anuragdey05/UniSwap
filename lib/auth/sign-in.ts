@@ -1,6 +1,7 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
+import { safeNextPath } from "./next-path";
 
 /**
  * How students sign in, chosen with NEXT_PUBLIC_SIGN_IN_METHOD:
@@ -39,7 +40,12 @@ export async function sendCode(email: string, captchaToken?: string): Promise<Si
   return fail("We could not send a code. Please try again in a moment.");
 }
 
-/** On success the student is signed in: load "/" with a full page load. */
+/** The page the student wanted before being sent to sign in, or the home page. */
+export function pageAfterSignIn() {
+  return safeNextPath(new URLSearchParams(window.location.search).get("next"));
+}
+
+/** On success the student is signed in: open pageAfterSignIn() with window.location.assign. */
 export async function verifyCode(email: string, code: string): Promise<SignInResult> {
   const address = normalise(email);
   const token = code.replace(/\s/g, "");
@@ -53,6 +59,7 @@ export async function verifyCode(email: string, code: string): Promise<SignInRes
 /** Leaves the page for the university's sign-in, which returns to /auth/callback. */
 export async function continueWithUniversity(): Promise<SignInResult> {
   if (signInMethod === "email") return fail("University sign-in is not turned on.");
+  document.cookie = `after-sign-in=${encodeURIComponent(pageAfterSignIn())}; path=/auth; max-age=600; samesite=lax`;
   const { error } = await createClient().auth.signInWithOAuth({
     provider: signInMethod,
     options: {

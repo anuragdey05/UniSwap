@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Sign in" };
 const refused = "That account can't join. Use the account your college gave you.";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const [{ error, next }, requestHeaders] = await Promise.all([searchParams, headers()]);
+  const [{ error }, requestHeaders] = await Promise.all([searchParams, headers()]);
 
   return (
     <main className="login">
@@ -20,7 +20,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </ul>
       </section>
       <section className="login-form" aria-label="Sign in">
-        <AuthPanel next={typeof next === "string" ? next : "/"} initialError={error === "account" ? refused : undefined} nonce={requestHeaders.get("x-nonce") ?? undefined} />
+        <AuthPanel initialError={error === "account" ? refused : undefined} nonce={requestHeaders.get("x-nonce") ?? undefined} />
       </section>
     </main>
   );
