@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AuctionState } from "../../lib/market/types.ts";
-import { applyAuctionUpdate, toOffer } from "../../lib/market/map.ts";
+import { applyAuctionUpdate, newerAuction, toOffer } from "../../lib/market/map.ts";
 
 const now = Date.parse("2027-01-01T00:00:00Z");
 const state: AuctionState = {
@@ -29,6 +29,13 @@ test("the lead is lost only when the price passes the student's maximum", () => 
 
 test("a late event does not turn the price back", () => {
   assert.equal(applyAuctionUpdate(state, { ...update, bidCount: 1, currentPrice: 60 }, now), state);
+});
+
+test("server data from before a live bid does not replace it", () => {
+  const live = applyAuctionUpdate(state, update, now);
+  assert.equal(newerAuction(live, state), live);
+  const fresh = { ...live, mine: { leading: false, maximum: 200 } };
+  assert.equal(newerAuction(live, fresh), fresh);
 });
 
 test("an offer knows which side made it", async () => {

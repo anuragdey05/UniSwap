@@ -61,3 +61,26 @@ test("chat arrives live, and only the two people in it can read it", async ({ br
   await stranger.page.goto(new URL(buyer.page.url()).pathname);
   await expect(stranger.page.getByText("Is this still available?")).toHaveCount(0);
 });
+
+test("a bid made while the live connection is still opening is not missed", async ({ browser }) => {
+  const [seller, bidder, watcher] = await Promise.all([
+    student(browser, "lister"), student(browser, "quick"), student(browser, "slow"),
+  ]);
+  const path = await sell(seller.page, { title: "Desk fan", auction: { start: "500" } });
+
+  let connect = () => {};
+  const allowed = new Promise<void>((resolve) => { connect = resolve; });
+  await watcher.page.routeWebSocket(/\/realtime\//, async (socket) => {
+    await allowed;
+    socket.connectToServer();
+  });
+  await watcher.page.goto(path);
+  await expect(watcher.page.getByText("No bids yet")).toBeVisible();
+
+  await bidder.page.goto(path);
+  await bidder.page.getByLabel(/maximum/).fill("600");
+  await bidder.page.getByRole("button", { name: /^Bid up to/ }).click();
+  await expect(bidder.page.getByText("You're the highest bidder").first()).toBeVisible();
+  connect();
+  await expect(watcher.page.getByText("1 bid", { exact: true })).toBeVisible();
+});

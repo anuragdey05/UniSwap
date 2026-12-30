@@ -42,4 +42,10 @@ export SUPABASE_SECRET_KEY="$SECRET_KEY" CRON_SECRET=e2e-cron-secret
 export E2E_DB_CONTAINER=supabase_db_UniSwap E2E_MAIL_URL="$MAILPIT_URL"
 
 npm run build
+
+# Auth sends its built-in email, which has no code, until it has loaded ours.
+for _ in $(seq 30); do
+  if docker logs supabase_auth_UniSwap 2>&1 | grep -q 'reloaded template type: confirmation'; then break; fi
+  sleep 1
+done
 npx playwright test "$@"

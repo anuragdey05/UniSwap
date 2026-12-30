@@ -75,6 +75,11 @@ export function toAuction(a: B.AuctionState, now = Date.now()): AuctionState {
   };
 }
 
+/** Takes the server's copy, unless a live bid overtook it while it was on its way. */
+export function newerAuction(current: AuctionState, fromServer: AuctionState): AuctionState {
+  return fromServer.bidCount < current.bidCount ? current : fromServer;
+}
+
 /** Applies a live price change. It is public, so it says nothing about who leads. */
 export function applyAuctionUpdate(
   state: AuctionState,

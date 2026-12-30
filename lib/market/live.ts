@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { topics, type LiveEvents } from "@/lib/backend/types";
 import { createClient } from "@/lib/supabase/client";
-import { applyAuctionUpdate, toMessage } from "./map";
+import { applyAuctionUpdate, newerAuction, toMessage } from "./map";
 import type { AuctionState, Message, Notification } from "./types";
 
 type Handlers<E> = { [K in keyof E]?: (payload: E[K]) => void };
@@ -70,7 +70,12 @@ function merge<T extends { id: string }>(first: T[], second: T[]) {
 export function useLiveAuction(listingId: string, initial: AuctionState): AuctionState {
   const router = useRouter();
   const [state, setState] = useState(initial);
-  useEffect(() => setState(initial), [initial]);
+  const shown = useRef(listingId);
+  useEffect(() => {
+    const same = shown.current === listingId;
+    shown.current = listingId;
+    setState((current) => (same ? newerAuction(current, initial) : initial));
+  }, [listingId, initial]);
 
   useChannel<LiveEvents["listing"]>(topics.listing(listingId), {
     auction_updated: (update) => {
@@ -78,7 +83,8 @@ export function useLiveAuction(listingId: string, initial: AuctionState): Auctio
       if (update.isFinalized) router.refresh();
     },
     listing_updated: () => router.refresh(),
-  });
+    // Catches a bid made after the page loaded but before this connected.
+  }, { reloadOnConnect: true });
 
   // Close the auction on screen at its end time, before the server settles it.
   useEffect(() => {
