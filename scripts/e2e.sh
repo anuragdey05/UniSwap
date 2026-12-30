@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 supabase="npx supabase"
 photos=uniswap-e2e-photos
-photos_image=chrislusf/seaweedfs:latest
+photos_image=docker.io/chrislusf/seaweedfs@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
 
 stop() {
   [ -n "${E2E_KEEP:-}" ] && return

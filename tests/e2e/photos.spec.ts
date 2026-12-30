@@ -60,3 +60,18 @@ test("the clean-up deletes unused photos and keeps the ones on listings", async 
   await page.goto(listing);
   expect(await shown(page, /Kept photo/)).toEqual([1600, 800]);
 });
+
+test("a browser that cannot write WebP, such as Safari, uploads a JPEG", async ({ browser, request }) => {
+  const { page } = await student(browser, "iphone");
+  const photo = await drawPhoto(page);
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (done, type, quality) {
+      original.call(this, done, type === "image/webp" ? "image/png" : type, quality);
+    };
+  });
+  await sell(page, { title: "Phone stand", photo });
+  const url = (await page.getByRole("img", { name: /Phone stand/ }).getAttribute("src"))!;
+  expect(new URL(url).pathname).toMatch(/\.jpg$/);
+  expect((await request.get(url)).headers()["content-type"]).toBe("image/jpeg");
+});

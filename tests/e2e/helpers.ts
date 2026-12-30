@@ -63,7 +63,7 @@ export async function sell(page: Page, { title, price = "1000", auction, photo }
     await page.getByLabel("Bid step").fill("50");
     if (auction.reserve) await page.getByLabel("Reserve price (optional)").fill(auction.reserve);
   } else {
-    await page.getByLabel("Price", { exact: true }).fill(price);
+    await page.getByRole("textbox", { name: "Price", exact: true }).fill(price);
   }
   await page.getByRole("button", { name: "Publish" }).click();
   await page.waitForURL(/\/listings\/[0-9a-f-]{36}$/);

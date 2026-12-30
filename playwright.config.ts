@@ -10,6 +10,12 @@ export default defineConfig({
   retries: 0,
   workers: 4,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
-  use: { baseURL: url, trace: "retain-on-failure", ...devices["Desktop Chrome"] },
+  use: {
+    baseURL: url,
+    trace: "retain-on-failure",
+    ...devices["Desktop Chrome"],
+    // Set E2E_CHROMIUM to use a browser that is already installed.
+    launchOptions: { executablePath: process.env.E2E_CHROMIUM || undefined },
+  },
   webServer: { command: "npx next start -p 3100", url: `${url}/login`, reuseExistingServer: false },
 });

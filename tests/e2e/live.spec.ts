@@ -14,19 +14,19 @@ test("bids show live, maximums stay private, and the winner gets the item", asyn
   };
   await first.page.goto(path);
   await second.page.goto(path);
-  await bid(first.page, "700");
+  await bid(first.page, "713");
   await expect(first.page.getByText("You're the highest bidder").first()).toBeVisible();
 
   // Nobody reloads from here on.
   await expect(seller.page.getByText("1 bid", { exact: true })).toBeVisible();
   await expect(second.page.getByText("1 bid", { exact: true })).toBeVisible();
-  expect(await second.page.content()).not.toContain("700");
+  expect(await second.page.content()).not.toMatch(/\b713\b/);
 
-  await bid(second.page, "1200");
+  await bid(second.page, "1237");
   await expect(first.page.getByText("You've been outbid")).toBeVisible();
   await expect(seller.page.getByText("The seller's reserve is met")).toBeVisible();
   await expect(first.page.getByRole("link", { name: /Notifications.*unread/ })).toBeVisible();
-  for (const page of [first.page, seller.page]) expect(await page.content()).not.toMatch(/1,?200/);
+  for (const page of [first.page, seller.page]) expect(await page.content()).not.toMatch(/\b1,?237\b/);
 
   sql(`update public.auctions set starts_at = now() - interval '2 days', original_ends_at = now() - interval '1 second',
     ends_at = now() - interval '1 second' where listing_id = '${id}'; select private.finalize_expired_auctions();`);
