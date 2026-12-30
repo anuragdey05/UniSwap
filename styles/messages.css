@@ -1,0 +1,38 @@
+.chat { display: grid; grid-template-columns: 21rem minmax(0, 1fr); border: 1px solid var(--line); border-radius: 12px; height: calc(100dvh - 4rem - 6rem); min-height: 28rem; overflow: hidden; }
+.chat-list { border-right: 1px solid var(--line); overflow-y: auto; }
+.chat-list h1 { font-size: 1.375rem; padding: 1.125rem 1rem .75rem; }
+.chat-list a { display: grid; gap: .75rem; grid-template-columns: 3rem minmax(0, 1fr) auto; padding: .75rem 1rem; text-decoration: none; }
+.chat-list a:hover { background: var(--sunk); }
+.chat-list a[aria-current] { background: var(--sunk); }
+.chat-list :focus-visible { outline-offset: -3px; }
+.thumb { aspect-ratio: 1; display: block; overflow: hidden; width: 3rem; }
+.thumb img { height: 100%; object-fit: cover; width: 100%; }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-list p { font-size: .9375rem; }
+.chat-list time { color: var(--soft); font-size: .8125rem; }
+.chat-side { align-content: start; display: grid; gap: .3rem; justify-items: end; }
+.unread .cut { font-weight: 650; }
+.chat-blank { align-content: center; color: var(--soft); display: grid; justify-items: center; padding: 2rem; text-align: center; }
+.talk { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
+.talk-head { align-items: center; border-bottom: 1px solid var(--line); display: flex; gap: .75rem; padding: .75rem 1rem; }
+.talk-head > div { min-width: 0; }
+.talk-head h2 { font-size: 1.0625rem; }
+.talk-head .back { display: none; }
+.log { align-content: end; display: grid; gap: .25rem; min-height: 100%; padding: 1rem; }
+.log-scroll { grid-row: 2; overflow-y: auto; overscroll-behavior: contain; }
+.log-new { align-self: end; grid-row: 2; justify-self: center; margin-bottom: .75rem; }
+.log .day { color: var(--soft); font-size: .8125rem; justify-self: center; padding: .75rem 0 .25rem; }
+.bubble { background: var(--sunk); border-radius: 12px 12px 12px 3px; justify-self: start; max-width: min(80%, 32rem); overflow-wrap: anywhere; padding: .5rem .8rem; white-space: pre-wrap; }
+.bubble.mine { background: var(--action); border-radius: 12px 12px 3px 12px; color: var(--on-action); justify-self: end; }
+.bubble time { font-size: .75rem; margin-left: .6rem; opacity: .85; white-space: nowrap; }
+.bubble.sending { opacity: .65; }
+.log .failed { color: var(--danger); font-size: .875rem; justify-self: end; }
+.compose { grid-row: 3; align-items: end; border-top: 1px solid var(--line); display: flex; gap: .5rem; padding: .75rem; }
+.compose textarea.input { field-sizing: content; min-width: 0; max-height: 8rem; min-height: 2.875rem; resize: none; }
+@media (max-width: 860px) {
+  .chat { border: 0; border-radius: 0; display: block; height: auto; margin: 0 calc(-1 * var(--gutter)); min-height: 0; }
+  .chat-list { border: 0; }
+  .chat[data-open="true"] .chat-list, .chat[data-open="false"] > :not(.chat-list) { display: none; }
+  .talk { background: var(--page); bottom: calc(3.75rem + env(safe-area-inset-bottom)); left: 0; position: fixed; right: 0; top: 0; z-index: 25; }
+  .talk-head .back { display: inline-flex; margin-left: -.5rem; }
+}
