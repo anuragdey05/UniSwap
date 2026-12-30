@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "db:start": "supabase db start",
+    "db:reset": "supabase db reset",
+    "db:lint": "supabase db lint --schema public,private --level error --fail-on error",
+    "db:test": "supabase test db"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
@@ -21,6 +25,7 @@
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "supabase": "3.8.0",
     "typescript": "^5.7.0"
   }
 }
