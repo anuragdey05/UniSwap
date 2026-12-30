@@ -32,7 +32,8 @@ export type Category = { id: string; name: string; slug: string };
 export type Person = {
   id: string;
   displayName: string;
-  avatarUrl: string | null;
+  /** A photo key from `reservePhotoUpload`, like `ListingImage.storagePath`. */
+  avatarPath: string | null;
   averageRating: number | null;
   ratingCount: number;
   completedSales: number;
@@ -63,6 +64,7 @@ export type AuctionState = {
   startPrice: number;
   bidIncrement: number;
   currentPrice: number;
+  /** For the leader, the lowest new maximum they can set. */
   minimumNextBid: number;
   bidCount: number;
   hasReserve: boolean;
@@ -101,6 +103,9 @@ export type Listing = ListingCard & {
   handoffLocation: string | null;
   images: ListingImage[];
   favoriteCount: number;
+  sellerJoinedAt: string;
+  /** The current deal, if the signed-in person is its buyer or seller. */
+  dealId: string | null;
 };
 
 export type ListingSort = "newest" | "price_asc" | "price_desc" | "ending_soon";
@@ -154,6 +159,7 @@ export type ListingSummary = {
   id: string;
   title: string;
   status: ListingStatus;
+  category: Category | null;
   coverImage: ListingImage | null;
 };
 
@@ -197,6 +203,7 @@ export type Deal = {
   theyConfirmed: boolean;
   canCancel: boolean;
   canReview: boolean;
+  iReviewed: boolean;
   cancellationReason: string | null;
   createdAt: string;
   completedAt: string | null;
@@ -287,6 +294,7 @@ export const topics = {
 /** Event names and payloads, by topic. */
 export type LiveEvents = {
   listing: {
+    /** `minimumNextBid` is the public one, for people who are not leading. */
     auction_updated: Pick<
       AuctionState,
       "currentPrice" | "minimumNextBid" | "bidCount" | "reserveMet" | "buyNowPrice" | "endsAt" | "isFinalized"

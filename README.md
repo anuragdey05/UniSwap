@@ -51,6 +51,12 @@ cp .env.example .env.local   # add your Supabase URL and publishable key
 
 Run `npm run check` and `npm run build` before committing.
 
+### Backend tests
+
+`npm run test:backend` runs every marketplace rule, including simultaneous bids and purchases, against a throwaway database. It needs any Postgres 16 or later that allows creating databases and extensions, at `TEST_DATABASE_URL` (default `postgres://postgres@127.0.0.1:5432/postgres`). `npm run db:test` checks access rules on a local Supabase, which needs Docker.
+
+After changing a migration, regenerate `lib/database.types.ts` with `npm run db:types`.
+
 ## Roadmap
 
 - [x] App scaffold and responsive discovery page
