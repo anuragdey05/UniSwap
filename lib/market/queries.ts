@@ -1,143 +1,205 @@
 import "server-only";
-import { ME, categories, db, type SampleListing } from "./sample";
+import { cache } from "react";
+import type { Result } from "@/lib/backend/types";
+import { signView } from "@/lib/photos/storage";
+import {
+  toAuction, toCard, toCategory, toConversation, toDeal, toMessage, toNotification, toOffer,
+  toPerson, toPhoto, toReview, toSeller,
+} from "./map";
+import { getSession } from "./session";
 import type {
-  Activity, AuctionState, Category, Conversation, ConversationSummary, EditableListing, ListingCard,
+  Activity, Category, Conversation, ConversationSummary, EditableListing, ListingCard,
   ListingDetail, ListingFilters, Notification, Page, Profile, Viewer,
 } from "./types";
 
-// Sample-data implementations. Signatures are the contract the pages rely on.
-// Functions that return null mean "not found or not allowed".
+// Reads for the pages. Null means "not found or not allowed". A failure of the
+// service itself throws, so that the page shows its error state, not a false "not found".
 
-const PAGE_SIZE = 24;
-const categoryOf = (slug: string) => categories.find((c) => c.slug === slug) ?? categories[categories.length - 1];
-const priceOf = (l: SampleListing) => l.auction?.currentPrice ?? l.price ?? 0;
+const LIST_LIMIT = 48;
 
-function toCard(l: SampleListing): ListingCard {
+function required<T>(result: Result<T>): T {
+  if (!result.ok) throw new Error(`Backend read failed: ${result.error.code}`);
+  return result.data;
+}
+
+function optional<T>(result: Result<T>): T | null {
+  if (result.ok) return result.data;
+  // A malformed id in the address is simply a page that does not exist.
+  if (["not_found", "not_allowed", "invalid_input"].includes(result.error.code)) return null;
+  return required(result);
+}
+
+const cards = (items: Parameters<typeof toCard>[0][]) => Promise.all(items.map((l) => toCard(l, signView)));
+
+/** The signed-in student, or null when signed out, suspended or banned. */
+export const getViewer = cache(async (): Promise<Viewer | null> => {
+  const { userId, email, backend } = await getSession();
+  if (!userId) return null;
+  const result = await backend.getMe();
+  if (!result.ok && result.error.code === "not_signed_in") return null;
+  const me = required(result);
   return {
-    id: l.id, title: l.title, format: l.format, status: l.status, price: l.price, acceptsOffers: l.acceptsOffers,
-    condition: l.condition, category: categoryOf(l.category), photo: l.photos[0] ?? null,
-    auction: l.auction && { currentPrice: l.auction.currentPrice, bidCount: l.auction.bidCount, endsAt: l.auction.endsAt },
-    saved: db().saved.has(l.id),
+    ...toPerson(me),
+    email,
+    campus: me.institution.name,
+    unreadMessages: me.unreadConversations,
+    unreadNotifications: me.unreadNotifications,
   };
-}
+});
 
-function toAuction(l: SampleListing): AuctionState | null {
-  const a = l.auction;
-  if (!a) return null;
-  return {
-    currentPrice: a.currentPrice, bidCount: a.bidCount, endsAt: a.endsAt, startsAt: a.startsAt, startPrice: a.startPrice,
-    increment: a.increment, minimumBid: a.bidCount ? a.currentPrice + a.increment : a.startPrice, buyNowPrice: a.bidCount ? null : a.buyNowPrice,
-    reserve: a.reservePrice === null ? "none" : a.leaderMax >= a.reservePrice ? "met" : "not_met",
-    ended: new Date(a.endsAt).getTime() <= Date.now(),
-    mine: a.myMax === null ? null : { leading: a.leaderId === ME, maximum: a.myMax },
-  };
-}
-
-/** The signed-in student, or null when signed out. */
-export async function getViewer(): Promise<Viewer | null> {
-  const { viewer, conversations, notifications } = db();
-  return {
-    ...viewer,
-    unreadMessages: conversations.reduce((sum, c) => sum + c.unread, 0),
-    unreadNotifications: notifications.filter((n) => !n.read).length,
-  };
-}
-
-export async function listCategories(): Promise<Category[]> {
-  return categories;
-}
+export const listCategories = cache(async (): Promise<Category[]> => {
+  const { backend } = await getSession();
+  return required(await backend.listCategories()).map(toCategory);
+});
 
 export async function searchListings(filters: ListingFilters): Promise<Page<ListingCard>> {
-  const q = filters.q?.toLowerCase();
-  const rows = db().listings.filter((l) =>
-    l.status === "published" &&
-    (!q || `${l.title} ${l.description}`.toLowerCase().includes(q)) &&
-    (!filters.category || l.category === filters.category) &&
-    (!filters.format || l.format === filters.format) &&
-    (!filters.condition || l.condition === filters.condition) &&
-    (filters.min === undefined || priceOf(l) >= filters.min) &&
-    (filters.max === undefined || priceOf(l) <= filters.max) &&
-    (filters.sort !== "ending" || l.auction));
-  rows.sort((a, b) => {
-    if (filters.sort === "price_asc") return priceOf(a) - priceOf(b);
-    if (filters.sort === "price_desc") return priceOf(b) - priceOf(a);
-    if (filters.sort === "ending") return a.auction!.endsAt.localeCompare(b.auction!.endsAt);
-    return (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "");
+  const { backend } = await getSession();
+  const result = await backend.searchListings({
+    text: filters.q?.trim() || undefined,
+    categorySlug: filters.category,
+    format: filters.format,
+    conditions: filters.condition && [filters.condition],
+    minPrice: filters.min,
+    maxPrice: filters.max,
+    sort: filters.sort === "ending" ? "ending_soon" : filters.sort,
+    cursor: filters.cursor,
   });
-  const start = Number(filters.cursor ?? 0) || 0;
-  const end = start + PAGE_SIZE;
-  return { items: rows.slice(start, end).map(toCard), nextCursor: end < rows.length ? String(end) : null };
+  // Filters come from the address bar, so nonsense there means no matches.
+  const page = optional(result) ?? { items: [], nextCursor: null };
+  return { items: await cards(page.items), nextCursor: page.nextCursor };
 }
 
 /** Live auctions, soonest to end first. */
 export async function getEndingSoon(limit: number): Promise<ListingCard[]> {
-  return (await searchListings({ sort: "ending" })).items.slice(0, limit);
+  const { backend } = await getSession();
+  return cards(required(await backend.searchListings({ sort: "ending_soon", limit })).items);
 }
 
-export async function getListing(id: string): Promise<ListingDetail | null> {
-  const s = db();
-  const l = s.listings.find((x) => x.id === id);
-  if (!l || l.status === "removed" || (l.status === "draft" && l.sellerId !== ME)) return null;
-  const isMine = l.sellerId === ME;
+export const getListing = cache(async (id: string): Promise<ListingDetail | null> => {
+  const { userId, backend } = await getSession();
+  const listing = optional(await backend.getListing(id));
+  if (!listing || !userId) return null;
+
+  const [card, photos, offers] = await Promise.all([
+    toCard(listing, signView),
+    Promise.all(listing.images.map((image) => toPhoto(image, signView))),
+    listing.format === "fixed_price"
+      ? backend.listOffers(listing.isMine ? "seller" : "buyer", { listingId: id, limit: LIST_LIMIT }).then(required)
+      : null,
+  ]);
   return {
-    ...toCard(l), description: l.description, photos: l.photos, handoffLocation: l.handoffLocation, publishedAt: l.publishedAt,
-    seller: s.people.find((p) => p.id === l.sellerId)!, isMine, auction: toAuction(l),
-    offers: s.offers.filter((o) => o.listing.id === id && (isMine || o.buyer.id === ME)),
-    dealId: s.deals.find((d) => d.listing.id === id)?.id ?? null,
+    ...card,
+    description: listing.description,
+    photos,
+    handoffLocation: listing.handoffLocation,
+    publishedAt: listing.publishedAt,
+    seller: toSeller(listing.seller, listing.sellerJoinedAt),
+    isMine: listing.isMine,
+    auction: listing.auction && toAuction(listing.auction),
+    offers: offers?.items.map((offer) => toOffer(offer, userId)) ?? [],
+    dealId: listing.dealId,
   };
-}
+});
 
 /** The seller's own listing for the edit form. Null when it is not theirs or can no longer be edited. */
 export async function getEditableListing(id: string): Promise<EditableListing | null> {
-  const l = db().listings.find((x) => x.id === id && x.sellerId === ME);
-  if (!l || !["draft", "published"].includes(l.status) || l.auction?.bidCount) return null;
+  const { backend } = await getSession();
+  const listing = optional(await backend.getListing(id));
+  if (!listing?.isMine || !["draft", "published"].includes(listing.status) || listing.auction?.bidCount) return null;
+
+  const [photos, terms] = await Promise.all([
+    Promise.all(listing.images.map((image) => toPhoto(image, signView))),
+    listing.format === "auction" ? backend.getMyAuctionTerms(id).then(required) : null,
+  ]);
   return {
-    id: l.id, status: l.status, title: l.title, description: l.description, category: l.category, condition: l.condition,
-    format: l.format, price: l.price, acceptsOffers: l.acceptsOffers, handoffLocation: l.handoffLocation, photos: l.photos,
-    auction: l.auction && { startPrice: l.auction.startPrice, increment: l.auction.increment, reservePrice: l.auction.reservePrice, buyNowPrice: l.auction.buyNowPrice, durationHours: l.auction.durationHours },
-    termsLocked: l.format === "auction" && l.status === "published",
+    id,
+    status: listing.status,
+    title: listing.title,
+    description: listing.description,
+    category: listing.category?.slug ?? "other",
+    condition: listing.condition,
+    format: listing.format,
+    price: listing.format === "fixed_price" ? listing.price : null,
+    acceptsOffers: listing.acceptsOffers,
+    handoffLocation: listing.handoffLocation,
+    photos,
+    auction: terms && {
+      startPrice: terms.startPrice,
+      increment: terms.bidIncrement,
+      reservePrice: terms.reservePrice ?? null,
+      buyNowPrice: terms.buyNowPrice ?? null,
+      durationHours: terms.durationHours,
+    },
+    termsLocked: listing.format === "auction" && listing.status === "published",
   };
 }
 
 export async function getSaved(): Promise<ListingCard[]> {
-  const s = db();
-  return s.listings.filter((l) => s.saved.has(l.id)).map(toCard);
+  const { backend } = await getSession();
+  return cards(required(await backend.listFavorites({ limit: LIST_LIMIT })).items);
 }
 
 export async function getActivity(): Promise<Activity> {
-  const s = db();
+  const { userId, backend } = await getSession();
+  const options = { limit: LIST_LIMIT };
+  const [deals, received, sent, bids, listings] = await Promise.all([
+    backend.listDeals(options).then(required),
+    backend.listOffers("seller", options).then(required),
+    backend.listOffers("buyer", options).then(required),
+    backend.listMyBids(options).then(required),
+    backend.listMyListings(options).then(required),
+  ]);
   return {
-    deals: s.deals, offers: s.offers,
-    bids: s.listings.filter((l) => l.auction?.myMax != null).map((l) => ({ listing: toCard(l), maximum: l.auction!.myMax!, leading: l.auction!.leaderId === ME })),
-    listings: s.listings.filter((l) => l.sellerId === ME && l.status !== "removed").map(toCard),
+    deals: await Promise.all(deals.items.map((deal) => toDeal(deal, signView))),
+    offers: [...received.items, ...sent.items]
+      .map((offer) => toOffer(offer, userId ?? ""))
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
+    bids: await Promise.all(bids.items.map(async (bid) => ({
+      listing: await toCard(bid, signView),
+      maximum: bid.auction?.myMaximum ?? 0,
+      leading: bid.auction?.isLeading ?? false,
+    }))),
+    listings: await cards(listings.items.filter((listing) => listing.status !== "removed")),
   };
 }
 
 export async function getConversations(): Promise<ConversationSummary[]> {
-  return db().conversations.map(({ messages, ...c }) => {
-    const last = messages.at(-1);
-    return { ...c, lastMessage: last ? { body: last.body, sentAt: last.sentAt, mine: last.senderId === ME } : null };
-  }).sort((a, b) => (b.lastMessage?.sentAt ?? "").localeCompare(a.lastMessage?.sentAt ?? ""));
+  const { backend } = await getSession();
+  const { items } = required(await backend.listConversations({ limit: LIST_LIMIT }));
+  return Promise.all(items.map((conversation) => toConversation(conversation, signView)));
 }
 
 export async function getConversation(id: string): Promise<Conversation | null> {
-  const found = db().conversations.find((c) => c.id === id);
-  if (!found) return null;
-  const { unread: _unread, ...conversation } = found;
-  return conversation;
+  const { backend } = await getSession();
+  const [found, messages] = await Promise.all([
+    backend.getConversation(id).then(optional),
+    backend.listMessages(id, { limit: LIST_LIMIT }).then(optional),
+  ]);
+  if (!found || !messages) return null;
+  const { unread: _unread, lastMessage: _last, ...conversation } = await toConversation(found, signView);
+  return { ...conversation, messages: messages.items.map(toMessage).reverse() };
 }
 
 export async function getProfile(id: string): Promise<Profile | null> {
-  const s = db();
-  const p = s.people.find((x) => x.id === id);
-  if (!p) return null;
+  const { userId, backend } = await getSession();
+  const profile = optional(await backend.getProfile(id));
+  if (!profile) return null;
+  const [listings, reviews, blocked] = await Promise.all([
+    backend.listPersonListings(id, { limit: LIST_LIMIT }).then(required),
+    backend.listReviews(id, { limit: LIST_LIMIT }).then(required),
+    backend.listBlocked().then(required),
+  ]);
   return {
-    ...p, bio: s.bios[id] || null, isMe: id === ME, blockedByMe: s.blocked.has(id),
-    listings: s.listings.filter((l) => l.sellerId === id && l.status === "published").map(toCard),
-    reviews: s.reviews.filter((r) => r.subjectId === id),
+    ...toSeller(profile, profile.joinedAt),
+    bio: profile.bio,
+    isMe: id === userId,
+    blockedByMe: blocked.some((person) => person.id === id),
+    listings: await cards(listings.items.filter((listing) => listing.status === "published")),
+    reviews: reviews.items.map(toReview),
   };
 }
 
 export async function getNotifications(): Promise<Notification[]> {
-  return db().notifications;
+  const { backend } = await getSession();
+  return required(await backend.listNotifications({ limit: LIST_LIMIT })).items.map(toNotification);
 }
