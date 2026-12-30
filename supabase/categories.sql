@@ -1,4 +1,4 @@
--- The categories students choose from. Runs locally and on every deployment.
+-- The categories every campus starts with. Safe to run again.
 insert into public.categories (name, slug, sort_order)
 values
   ('Electronics', 'electronics', 10),
