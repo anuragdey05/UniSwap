@@ -142,6 +142,37 @@ test("only one of several simultaneous buyers gets the item", async () => {
   assert.equal(code(await seller.buyNow((await db.fixedPrice(seller)).id)), "not_allowed");
 });
 
+test("a buyer can hold five open deals, even when buying at the same moment", async () => {
+  const [seller, buyer] = [await db.person(), await db.person()];
+  const listings = [];
+  for (let i = 0; i < 8; i++) listings.push(await db.fixedPrice(seller));
+  const results = await Promise.all(listings.map((l) => buyer.buyNow(l.id)));
+  assert.equal(results.filter((r) => r.ok).length, 5);
+  assert.equal(results.filter((r) => code(r) === "rate_limited").length, 3);
+
+  // Winning an auction still works, and finishing deals frees places.
+  const { id } = await db.auction(seller);
+  value(await buyer.placeBid(id, 200));
+  await db.endIn(id, -1);
+  await finalize();
+  const deals = value(await buyer.listDeals()).items;
+  assert.equal(deals.length, 6);
+  const free = listings.find((_, i) => !results[i].ok)!;
+  value(await buyer.cancelDeal(deals[0].id, "Too many"));
+  assert.equal(code(await buyer.buyNow(free.id)), "rate_limited");
+  value(await buyer.cancelDeal(deals[1].id, "Too many"));
+  value(await buyer.buyNow(free.id));
+});
+
+test("a buyer can use buy-now ten times a day", async () => {
+  const [seller, buyer] = [await db.person(), await db.person()];
+  const listing = await db.fixedPrice(seller);
+  for (let i = 0; i < 10; i++) {
+    value(await buyer.cancelDeal(value(await buyer.buyNow(listing.id)).id, "Changed my mind"));
+  }
+  assert.equal(code(await buyer.buyNow(listing.id)), "rate_limited");
+});
+
 test("auction buy-now ends the auction, and is gone after the first bid", async () => {
   const [seller, a, b] = [await db.person(), await db.person(), await db.person()];
   const first = await db.auction(seller, { buyNowPrice: 800 });
