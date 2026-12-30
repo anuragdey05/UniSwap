@@ -13,10 +13,14 @@ const OTHER: Category = { slug: "other", name: "Other" };
 
 export const toCategory = (c: B.Category | null): Category => (c ? { slug: c.slug, name: c.name } : OTHER);
 
-export const toPerson = (p: B.Person): Person => ({ id: p.id, name: p.displayName, avatarUrl: p.avatarUrl });
+export const toPerson = async (p: B.Person, sign: SignPhoto): Promise<Person> => ({
+  id: p.id,
+  name: p.displayName,
+  avatarUrl: p.avatarPath && await sign(p.avatarPath),
+});
 
-export const toSeller = (p: B.Person, joinedAt: string): SellerSummary => ({
-  ...toPerson(p),
+export const toSeller = async (p: B.Person, joinedAt: string, sign: SignPhoto): Promise<SellerSummary> => ({
+  ...await toPerson(p, sign),
   rating: p.averageRating,
   ratingCount: p.ratingCount,
   completedSales: p.completedSales,
@@ -81,10 +85,12 @@ export function applyAuctionUpdate(
   if (update.bidCount < state.bidCount) return state;
   // At an equal maximum the earlier bid keeps the lead, so only a higher price loses it.
   const passed = state.mine !== null && update.currentPrice > state.mine.maximum;
+  const leading = state.mine?.leading && !passed;
   return {
     ...state,
     currentPrice: update.currentPrice,
-    minimumBid: update.minimumNextBid,
+    // The update carries the minimum for everyone else. A leader has their own.
+    minimumBid: leading ? state.minimumBid : update.minimumNextBid,
     bidCount: update.bidCount,
     buyNowPrice: update.buyNowPrice,
     endsAt: update.endsAt,
@@ -94,12 +100,12 @@ export function applyAuctionUpdate(
   };
 }
 
-export function toOffer(o: B.Offer, viewerId: string): Offer {
+export async function toOffer(o: B.Offer, viewerId: string, sign: SignPhoto): Promise<Offer> {
   const viewerIsBuyer = o.buyer.id === viewerId;
   return {
     id: o.id,
     listing: { id: o.listing.id, title: o.listing.title },
-    buyer: toPerson(o.buyer),
+    buyer: await toPerson(o.buyer, sign),
     amount: o.amount,
     status: o.status,
     from: o.isMine === viewerIsBuyer ? "buyer" : "seller",
@@ -118,13 +124,13 @@ export async function toDeal(d: B.Deal, sign: SignPhoto): Promise<Deal> {
       category: toCategory(d.listing.category),
     },
     role: d.myRole,
-    other: toPerson(d.myRole === "buyer" ? d.seller : d.buyer),
+    other: await toPerson(d.myRole === "buyer" ? d.seller : d.buyer, sign),
     price: d.agreedPrice,
     status: d.status,
     dueAt: d.handoffDueAt,
     confirmedByMe: d.iConfirmed,
     confirmedByOther: d.theyConfirmed,
-    reviewedByMe: d.status === "completed" && !d.canReview,
+    reviewedByMe: d.iReviewed,
   };
 }
 
@@ -135,7 +141,7 @@ export const toMessage = (m: B.Message): Message => ({
 export async function toConversation(c: B.Conversation, sign: SignPhoto): Promise<ConversationSummary> {
   return {
     id: c.id,
-    other: toPerson(c.otherPerson),
+    other: await toPerson(c.otherPerson, sign),
     listing: {
       id: c.listing.id,
       title: c.listing.title,
@@ -150,8 +156,8 @@ export async function toConversation(c: B.Conversation, sign: SignPhoto): Promis
   };
 }
 
-export const toReview = (r: B.Review): Review => ({
-  id: r.id, author: toPerson(r.author), rating: r.rating, body: r.comment, createdAt: r.createdAt,
+export const toReview = async (r: B.Review, sign: SignPhoto): Promise<Review> => ({
+  id: r.id, author: await toPerson(r.author, sign), rating: r.rating, body: r.comment, createdAt: r.createdAt,
 });
 
 const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 });

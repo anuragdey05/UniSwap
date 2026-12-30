@@ -1,5 +1,5 @@
 import type {
-  AuctionState, BackendError, Category, Conversation, Deal, ErrorCode, Listing, ListingCard,
+  AuctionInput, AuctionState, BackendError, Category, Conversation, Deal, ErrorCode, Listing, ListingCard,
   ListingChanges, ListingImage, ListingSearch, ListingStatus, Me, Message, NewListing, Notification,
   Offer, OfferAnswer, Page, Person, PhotoUpload, Profile, Report, ReportDecision, ReportReason,
   ReportStatus, ReportTarget, Result, Review,
@@ -61,7 +61,7 @@ export function createBackend(client: RpcClient) {
     // People
     getMe: () => call<Me>("get_me"),
     getProfile: (userId: string) => call<Profile>("get_profile", { p_user_id: userId }),
-    updateProfile: (changes: { displayName?: string; bio?: string | null; avatarUrl?: string | null }) =>
+    updateProfile: (changes: { displayName?: string; bio?: string | null; avatarPath?: string | null }) =>
       call<Me>("update_my_profile", { p_changes: changes }),
     listReviews: (userId: string, options: PageOptions = {}) =>
       call<Page<Review>>("list_reviews", { p_user_id: userId, ...page(options) }),
@@ -86,6 +86,9 @@ export function createBackend(client: RpcClient) {
     /** Records an upload and returns its key. At most 2 MB each and 60 a day. */
     reservePhotoUpload: (contentType: "image/webp" | "image/jpeg", byteSize: number) =>
       call<PhotoUpload>("reserve_photo_upload", { p_content_type: contentType, p_byte_size: byteSize }),
+    /** The seller's own auction settings, reserve included, for the edit form. */
+    getMyAuctionTerms: (listingId: string) =>
+      call<Required<AuctionInput>>("get_my_auction_terms", { p_listing_id: listingId }),
     /** Replaces all photos, in order, at most five. The first is the cover. */
     setListingImages: (listingId: string, images: ListingImage[]) =>
       call<Listing>("set_listing_images", { p_listing_id: listingId, p_images: images }),
@@ -116,8 +119,9 @@ export function createBackend(client: RpcClient) {
         p_amount: answer.action === "counter" ? answer.amount : null,
       }),
     withdrawOffer: (offerId: string) => call<Offer>("withdraw_offer", { p_offer_id: offerId }),
-    listOffers: (role: "buyer" | "seller", options: PageOptions = {}) =>
-      call<Page<Offer>>("list_offers", { p_role: role, ...page(options) }),
+    /** Newest first, for one listing if `listingId` is given. */
+    listOffers: (role: "buyer" | "seller", { listingId, ...options }: PageOptions & { listingId?: string } = {}) =>
+      call<Page<Offer>>("list_offers", { p_role: role, p_listing_id: listingId ?? null, ...page(options) }),
     listDeals: (options: PageOptions = {}) => call<Page<Deal>>("list_deals", page(options)),
     getDeal: (dealId: string) => call<Deal>("get_deal", { p_deal_id: dealId }),
     /** The deal completes once both people confirm. */
@@ -128,9 +132,12 @@ export function createBackend(client: RpcClient) {
       call<Review>("submit_review", { p_deal_id: dealId, p_rating: rating, p_comment: comment }),
 
     // Chat
-    /** Returns the existing conversation if there is one. Only a buyer can start one. */
-    startConversation: (listingId: string) =>
-      call<Conversation>("start_conversation", { p_listing_id: listingId }),
+    /**
+     * Returns the existing conversation if there is one. Buyers leave out
+     * `buyerId`; sellers name a buyer who made an offer, a bid or a deal.
+     */
+    startConversation: (listingId: string, buyerId: string | null = null) =>
+      call<Conversation>("start_conversation", { p_listing_id: listingId, p_buyer_id: buyerId }),
     getConversation: (conversationId: string) =>
       call<Conversation>("get_conversation", { p_conversation_id: conversationId }),
     listConversations: (options: PageOptions = {}) =>

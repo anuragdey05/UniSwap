@@ -31,15 +31,15 @@ test("a late event does not turn the price back", () => {
   assert.equal(applyAuctionUpdate(state, { ...update, bidCount: 1, currentPrice: 60 }, now), state);
 });
 
-test("an offer knows which side made it", () => {
-  const person = (id: string) => ({ id, displayName: id, avatarUrl: null, averageRating: null, ratingCount: 0, completedSales: 0 });
+test("an offer knows which side made it", async () => {
+  const person = (id: string) => ({ id, displayName: id, avatarPath: null, averageRating: null, ratingCount: 0, completedSales: 0 });
   const offer = {
     id: "o", listing: { id: "l", title: "Lamp" }, buyer: person("buyer"), seller: person("seller"), amount: 5,
     status: "pending", needsMyAnswer: false, parentOfferId: null, expiresAt: "", createdAt: "",
   };
-  const from = (isMine: boolean, viewer: string) => toOffer({ ...offer, isMine } as never, viewer).from;
-  assert.equal(from(true, "buyer"), "buyer");
-  assert.equal(from(false, "buyer"), "seller");
-  assert.equal(from(true, "seller"), "seller");
-  assert.equal(from(false, "seller"), "buyer");
+  const from = (isMine: boolean, viewer: string) => toOffer({ ...offer, isMine } as never, viewer, async (path) => path).then((o) => o.from);
+  assert.equal(await from(true, "buyer"), "buyer");
+  assert.equal(await from(false, "buyer"), "seller");
+  assert.equal(await from(true, "seller"), "seller");
+  assert.equal(await from(false, "seller"), "buyer");
 });

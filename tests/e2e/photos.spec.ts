@@ -53,7 +53,7 @@ test("the clean-up deletes unused photos and keeps the ones on listings", async 
   expect((await clean()).status()).toBe(200);
   expect((await request.get(url)).status(), "a new upload is left alone").toBe(200);
 
-  sql(`update private.photo_uploads set created_at = now() - interval '2 days'
+  sql(`update public.photo_uploads set created_at = now() - interval '2 days'
     where split_part(storage_path, '/', 2) = '${path.split("/")[1]}'`);
   expect((await clean()).status()).toBe(200);
   expect((await request.get(url)).status()).toBe(404);

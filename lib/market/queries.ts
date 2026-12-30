@@ -39,7 +39,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   if (!result.ok && result.error.code === "not_signed_in") return null;
   const me = required(result);
   return {
-    ...toPerson(me),
+    ...await toPerson(me, signView),
     email,
     campus: me.institution.name,
     unreadMessages: me.unreadConversations,
@@ -93,10 +93,10 @@ export const getListing = cache(async (id: string): Promise<ListingDetail | null
     photos,
     handoffLocation: listing.handoffLocation,
     publishedAt: listing.publishedAt,
-    seller: toSeller(listing.seller, listing.sellerJoinedAt),
+    seller: await toSeller(listing.seller, listing.sellerJoinedAt, signView),
     isMine: listing.isMine,
     auction: listing.auction && toAuction(listing.auction),
-    offers: offers?.items.map((offer) => toOffer(offer, userId)) ?? [],
+    offers: await Promise.all(offers?.items.map((offer) => toOffer(offer, userId, signView)) ?? []),
     dealId: listing.dealId,
   };
 });
@@ -151,9 +151,9 @@ export async function getActivity(): Promise<Activity> {
   ]);
   return {
     deals: await Promise.all(deals.items.map((deal) => toDeal(deal, signView))),
-    offers: [...received.items, ...sent.items]
-      .map((offer) => toOffer(offer, userId ?? ""))
-      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
+    offers: await Promise.all([...received.items, ...sent.items]
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+      .map((offer) => toOffer(offer, userId ?? "", signView))),
     bids: await Promise.all(bids.items.map(async (bid) => ({
       listing: await toCard(bid, signView),
       maximum: bid.auction?.myMaximum ?? 0,
@@ -190,12 +190,12 @@ export async function getProfile(id: string): Promise<Profile | null> {
     backend.listBlocked().then(required),
   ]);
   return {
-    ...toSeller(profile, profile.joinedAt),
+    ...await toSeller(profile, profile.joinedAt, signView),
     bio: profile.bio,
     isMe: id === userId,
     blockedByMe: blocked.some((person) => person.id === id),
     listings: await cards(listings.items.filter((listing) => listing.status === "published")),
-    reviews: reviews.items.map(toReview),
+    reviews: await Promise.all(reviews.items.map((review) => toReview(review, signView))),
   };
 }
 

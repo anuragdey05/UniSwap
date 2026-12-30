@@ -43,8 +43,8 @@ insert into public.listing_images (listing_id, storage_path, alt_text, sort_orde
 select id, 'test/' || id, 'Photo', 0, 10, 10 from public.listings
 where seller_id = '00000000-0000-0000-0000-000000000001';
 
-insert into public.offers (listing_id, buyer_id, amount) values
-  ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-000000000002', 80);
+insert into public.offers (listing_id, buyer_id, made_by, amount) values
+  ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000002', 80);
 insert into public.transactions (id, institution_id, listing_id, seller_id, buyer_id, source, agreed_price) values
   ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000f1',
    '00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', 'offer', 80);
