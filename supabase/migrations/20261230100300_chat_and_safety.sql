@@ -147,6 +147,8 @@ begin
   perform private.require_unblocked(conversation.buyer_id, conversation.seller_id);
   p_body := private.check_text(p_body, 1, 2000, 'The message');
   perform private.enforce_rate_limit('send_message', 30, interval '1 minute');
+  -- A day of messages from one student has to stay small on the free database.
+  perform private.enforce_rate_limit('send_message_daily', 500, interval '1 day');
   -- Locked first, so that messages are stamped in the order they are saved.
   perform 1 from public.conversations where id = conversation.id for no key update;
   insert into public.messages (conversation_id, sender_id, body)
@@ -334,8 +336,9 @@ begin
   where id = p_report_id and institution_id = me.institution_id for update;
   if report.id is null then perform private.fail('not_found', 'This report does not exist.'); end if;
   if report.status <> 'open' then perform private.fail('conflict', 'This report is already closed.'); end if;
-  if report.person_id = me.user_id then
-    perform private.fail('not_allowed', 'Another admin has to decide a report about you.');
+  -- A deal report always involves the reporter and names the other side.
+  if me.user_id in (report.reporter_id, report.person_id) then
+    perform private.fail('not_allowed', 'Another admin has to decide a report that involves you.');
   end if;
   select * into listing from public.listings where id = report.listing_id for no key update;
   select * into deal from public.transactions where id = report.deal_id for no key update;
@@ -361,10 +364,17 @@ begin
     end if;
     update public.profiles set status = 'suspended' where user_id = person.user_id;
     for listing in
-      select * from public.listings where seller_id = person.user_id and status = 'published'
+      select * from public.listings l
+      where (l.seller_id = person.user_id and l.status = 'published') or exists (
+        select 1 from public.offers where listing_id = l.id and buyer_id = person.user_id and status = 'pending')
       order by id for no key update
     loop
-      perform private.take_down(listing.id);
+      if listing.seller_id = person.user_id then
+        perform private.take_down(listing.id);
+      else
+        update public.offers set status = 'withdrawn', responded_at = now()
+        where listing_id = listing.id and buyer_id = person.user_id and status = 'pending';
+      end if;
     end loop;
   elsif p_decision is distinct from 'dismiss' then
     perform private.fail('invalid_input', 'Unknown decision.');
