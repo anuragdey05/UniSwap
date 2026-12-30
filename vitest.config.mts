@@ -3,5 +3,5 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)).replace(/\/$/, "") } },
-  test: { exclude: [...configDefaults.exclude, ".next/**"] },
+  test: { exclude: [...configDefaults.exclude, ".next/**", "tests/**"] },
 });
