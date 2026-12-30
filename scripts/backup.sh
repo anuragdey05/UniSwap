@@ -13,4 +13,5 @@ docker run --rm --network host -e DATABASE_URL postgres:17-alpine sh -c '
 
 rows="$(gzip -dc "$out" | scripts/count-rows.sh)"
 [[ -n "$rows" ]] || { echo "The backup contains no tables" >&2; exit 1; }
-echo "$rows"
+# Logs are public, so they show no row counts.
+echo "Saved $(wc -l <<<"$rows") tables"

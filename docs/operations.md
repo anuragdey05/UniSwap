@@ -4,7 +4,7 @@ Everything runs from GitHub Actions. Nobody needs Terraform or a database passwo
 
 ## First deployment
 
-1. Turn on R2 in Cloudflare (it asks for a payment card, also for free use).
+1. Turn on R2 in Cloudflare (it may ask for a payment card, even for free use).
 2. In GitHub, open **Settings → Environments**, create `production`, and allow only the `main` branch. Add these to it:
 
    | Secret | Where it comes from |
@@ -13,6 +13,7 @@ Everything runs from GitHub Actions. Nobody needs Terraform or a database passwo
    | `SUPABASE_ACCESS_TOKEN` | Supabase → Account → Access tokens |
    | `VERCEL_API_TOKEN` | Vercel → Account settings → Tokens |
    | `SMTP_JSON` | Your email service: `{"host":"…","port":587,"user":"…","pass":"…","sender":"…"}`. Needed for sign-in by email |
+   | `OAUTH_JSON` | Only for Google or Microsoft sign-in: `{"client_id":"…","secret":"…"}` from the app registered with the university |
    | `SENTRY_AUTH_TOKEN` | Optional. Sentry → Settings → Auth tokens |
    | `TURNSTILE_SECRET_KEY` | Optional. Cloudflare → Turnstile. Set together with `TURNSTILE_SITE_KEY` |
 
@@ -27,6 +28,7 @@ Everything runs from GitHub Actions. Nobody needs Terraform or a database passwo
    | `COLLEGE_DOMAIN` | `students.example.edu` |
    | `SITE_HOST` | Optional, default `uniswap-campus.vercel.app` |
    | `SIGN_IN_METHOD` | Optional: `email` (default), `google` or `azure` |
+   | `AZURE_TENANT_ID` | Required for `azure`: the university's Microsoft tenant ID |
    | `SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Optional, from the Sentry project |
    | `TURNSTILE_SITE_KEY` | Optional |
 

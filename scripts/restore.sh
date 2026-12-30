@@ -12,15 +12,16 @@ expected="$(gzip -dc "$backup" | scripts/count-rows.sh)"
 tables="$(cut -f1 <<<"$expected" | paste -sd, -)"
 
 # One transaction: a failed restore leaves the target as it was.
+# Logs are public: VERBOSITY=sqlstate keeps rows, such as emails, out of error messages.
 # The replica role stops triggers and foreign keys from acting on restored rows.
 {
   echo "set session_replication_role = replica;"
   echo "truncate $tables cascade;"
   gzip -dc "$backup"
-} | psql "$DATABASE_URL" --quiet --single-transaction -v ON_ERROR_STOP=1 > /dev/null
+} | psql "$DATABASE_URL" --quiet --single-transaction -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate > /dev/null
 
 actual="$(cut -f1 <<<"$expected" | while read -r table; do
   printf '%s\t%s\n' "$table" "$(psql "$DATABASE_URL" -Atc "select count(*) from $table" < /dev/null)"
 done)"
-diff <(echo "$expected") <(echo "$actual") || { echo "Row counts differ after the restore" >&2; exit 1; }
+[[ "$expected" == "$actual" ]] || { echo "Row counts differ in: $(comm -3 <(echo "$expected") <(echo "$actual") | cut -f1,2 | tr '\t' '\n' | grep '\.' | sort -u | paste -sd' ' -)" >&2; exit 1; }
 echo "Restored and checked $(wc -l <<<"$expected") tables"

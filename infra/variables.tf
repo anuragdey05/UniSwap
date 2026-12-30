@@ -41,6 +41,28 @@ variable "sign_in_method" {
     condition     = contains(["email", "google", "azure"], var.sign_in_method)
     error_message = "Use email, google or azure."
   }
+
+  validation {
+    condition     = var.sign_in_method == "email" || var.oauth != null
+    error_message = "Google and Microsoft sign-in need the OAUTH_JSON secret."
+  }
+
+  validation {
+    condition     = var.sign_in_method != "azure" || can(regex("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$", var.azure_tenant_id))
+    error_message = "Microsoft sign-in needs the university's own tenant ID. Without it, anyone could claim a student's email address."
+  }
+}
+
+variable "oauth" {
+  description = "The university's Google or Microsoft app."
+  type        = object({ client_id = string, secret = string })
+  default     = null
+  sensitive   = true
+}
+
+variable "azure_tenant_id" {
+  type    = string
+  default = ""
 }
 
 variable "sentry_dsn" {

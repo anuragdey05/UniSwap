@@ -32,8 +32,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - name: Start an empty database for the test
         if: env.DRILL == 'true'
+        run: |
+          npm ci
+          npx supabase db start
 
       - uses: ./.github/actions/infra
         with:
@@ -50,7 +53,6 @@ jobs:
       - name: Prove that the backup restores
         if: env.DRILL == 'true'
         run: |
-          npx supabase db start
           DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres \
             scripts/restore.sh "$BACKUP_FILE" --replace-all-data
 

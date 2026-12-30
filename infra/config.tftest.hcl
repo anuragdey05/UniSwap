@@ -36,7 +36,7 @@ run "without_mail_server" {
     error_message = "Sign-in emails must contain the code."
   }
   assert {
-    condition     = strcontains(output.database_url, random_password.database.result) && !strcontains(output.database_url, "[YOUR-PASSWORD]")
+    condition     = strcontains(output.database_url, random_password.database.result) && !strcontains(output.database_url, "[YOUR-PASSWORD]") && endswith(output.database_url, "?sslmode=require")
     error_message = "The database address must contain the password."
   }
   assert {
@@ -69,4 +69,25 @@ run "half_a_captcha_is_refused" {
     turnstile_secret_key = "secret"
   }
   expect_failures = [var.turnstile_secret_key]
+}
+
+run "microsoft_without_a_tenant_is_refused" {
+  command = plan
+  variables {
+    sign_in_method = "azure"
+    oauth          = { client_id = "id", secret = "secret" }
+  }
+  expect_failures = [var.sign_in_method]
+}
+
+run "microsoft_uses_the_university_tenant" {
+  variables {
+    sign_in_method  = "azure"
+    oauth           = { client_id = "id", secret = "secret" }
+    azure_tenant_id = "11111111-2222-3333-4444-555555555555"
+  }
+  assert {
+    condition     = jsondecode(supabase_settings.app.auth).external_azure_url == "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555"
+    error_message = "Microsoft sign-in must be limited to the university."
+  }
 }

@@ -32,6 +32,9 @@ jobs:
       TF_VAR_college_domain: ${{ vars.COLLEGE_DOMAIN }}
       TF_VAR_site_host: ${{ vars.SITE_HOST || 'uniswap-campus.vercel.app' }}
       TF_VAR_sign_in_method: ${{ vars.SIGN_IN_METHOD || 'email' }}
+      # {"client_id":"…","secret":"…"}
+      TF_VAR_oauth: ${{ secrets.OAUTH_JSON || 'null' }}
+      TF_VAR_azure_tenant_id: ${{ vars.AZURE_TENANT_ID }}
       TF_VAR_sentry_dsn: ${{ vars.SENTRY_DSN }}
       TF_VAR_turnstile_site_key: ${{ vars.TURNSTILE_SITE_KEY }}
       TF_VAR_turnstile_secret_key: ${{ secrets.TURNSTILE_SECRET_KEY }}

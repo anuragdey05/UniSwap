@@ -66,6 +66,19 @@ resource "supabase_settings" "app" {
       for kind in ["confirmation", "magic_link"] :
       "mailer_templates_${kind}_content" => file("${path.module}/../supabase/templates/sign-in-code.html")
     },
+    {
+      external_google_enabled = var.sign_in_method == "google"
+      external_azure_enabled  = var.sign_in_method == "azure"
+    },
+    var.sign_in_method == "google" ? {
+      external_google_client_id = var.oauth.client_id
+      external_google_secret    = var.oauth.secret
+    } : {},
+    var.sign_in_method == "azure" ? {
+      external_azure_client_id = var.oauth.client_id
+      external_azure_secret    = var.oauth.secret
+      external_azure_url       = "https://login.microsoftonline.com/${var.azure_tenant_id}"
+    } : {},
     var.turnstile_secret_key == "" ? {} : {
       security_captcha_enabled  = true
       security_captcha_provider = "turnstile"

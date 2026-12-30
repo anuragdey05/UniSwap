@@ -3,21 +3,22 @@ output "site_url" {
   value = local.site_url
 }
 
-output "vercel_project_id" {
-  value = vercel_project.web.id
-}
-
 output "vercel_bypass_secret" {
   value     = vercel_project_protection_bypass.ci.secret
   sensitive = true
 }
 
+locals {
+  pooler_url = lookup(data.supabase_pooler.app.url, "session", "")
+}
+
 output "database_url" {
-  value = replace(
-    lookup(data.supabase_pooler.app.url, "session", ""),
-    "[YOUR-PASSWORD]",
-    random_password.database.result,
-  )
+  # Refuses to connect without encryption.
+  value = join("", [
+    replace(local.pooler_url, "[YOUR-PASSWORD]", random_password.database.result),
+    strcontains(local.pooler_url, "?") ? "&" : "?",
+    "sslmode=require",
+  ])
   sensitive = true
 }
 

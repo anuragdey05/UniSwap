@@ -25,7 +25,7 @@ if ! docker inspect "$photos" >/dev/null 2>&1; then
   setup='s3.configure -access_key=e2e-key -secret_key=e2e-secret -user=e2e -actions=Admin -apply
 s3.bucket.create -name photos'
   for _ in $(seq 30); do
-    if echo "$setup" | docker exec -i "$photos" weed shell 2>&1 | grep -q 'created bucket'; then break; fi
+    if echo "$setup" | docker exec -i "$photos" weed shell 2>&1 | grep 'created bucket' >/dev/null; then break; fi
     sleep 1
   done
 fi
@@ -45,7 +45,7 @@ npm run build
 
 # Auth sends its built-in email, which has no code, until it has loaded ours.
 for _ in $(seq 30); do
-  if docker logs supabase_auth_UniSwap 2>&1 | grep -q 'reloaded template type: confirmation'; then break; fi
+  if docker logs supabase_auth_UniSwap 2>&1 | grep 'reloaded template type: confirmation' >/dev/null; then break; fi
   sleep 1
 done
 npx playwright test "$@"
