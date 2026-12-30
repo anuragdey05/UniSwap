@@ -58,11 +58,11 @@ describe("login gate", () => {
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
-  it.each(["/login", "/auth/callback", "/api/cron/photos"])("leaves %s open", async (path) => {
+  it.each(["/login", "/auth/callback", "/api/cron/photos", "/api/health"])("leaves %s open", async (path) => {
     expect((await visit(path)).headers.get("x-middleware-next")).toBe("1");
   });
 
-  it.each(["/login-as", "/authors", "/api/cronies"])("does not open the lookalike %s", async (path) => {
+  it.each(["/login-as", "/authors", "/api/cronies", "/api/healthy"])("does not open the lookalike %s", async (path) => {
     expect((await visit(path)).headers.get("x-middleware-next")).toBeNull();
   });
 });
