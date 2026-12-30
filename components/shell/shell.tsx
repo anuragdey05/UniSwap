@@ -36,7 +36,7 @@ export function Shell({ viewer, children }: { viewer: Viewer; children: React.Re
             <Link className="btn-icon keep" href="/notifications" aria-current={here("/notifications")}>
               <Bell size={22} weight="bold" aria-hidden="true" /><span className="visually-hidden">Notifications</span><Count n={viewer.unreadNotifications} what="unread" />
             </Link>
-            <Link className="btn-icon keep" href={`/people/${viewer.id}`} aria-label="Your profile"><Avatar person={viewer} /></Link>
+            <Link className="btn-icon keep" href={`/people/${viewer.id}`}><Avatar person={viewer} /><span className="visually-hidden">Your profile</span></Link>
           </nav>
         </div>
       </header>

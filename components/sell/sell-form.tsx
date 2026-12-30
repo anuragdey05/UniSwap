@@ -93,7 +93,14 @@ export function SellForm({ categories, listing }: { categories: Category[]; list
   }
 
   return (
-    <form ref={formRef} className="sell" noValidate onSubmit={(event) => { event.preventDefault(); save(true); }}>
+    <form ref={formRef} className="sell" noValidate onSubmit={(event) => { event.preventDefault(); save(true); }} onInput={(event) => {
+      // Clear a field's error as soon as it is changed.
+      const { name } = event.target as HTMLInputElement;
+      if (!fieldErrors[name]) return;
+      const { [name]: _fixed, ...rest } = fieldErrors;
+      setFieldErrors(rest);
+      if (!Object.keys(rest).length) setError(null);
+    }}>
       <section aria-labelledby="photos-title">
         <div>
           <h2 id="photos-title">Photos</h2>

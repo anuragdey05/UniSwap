@@ -44,6 +44,7 @@ textarea.input { min-height: 7.5rem; resize: vertical; }
 
 /* Paper: a listing without a photo is still a readable notice */
 .paper { background: var(--paper, var(--paper-other)); color: var(--paper-ink); }
+[data-cat] { --paper: var(--paper-other); }
 [data-cat="electronics"] { --paper: var(--paper-electronics); }
 [data-cat="books"] { --paper: var(--paper-books); }
 [data-cat="cycles"] { --paper: var(--paper-cycles); }

@@ -8,8 +8,18 @@ import { collegeDomain, continueWithUniversity, sendCode, signInMethod, verifyCo
 const RESEND_SECONDS = 60;
 const offline: SignInResult = { ok: false, message: "That didn't go through. Check your connection and try again." };
 
-export function AuthPanel({ initialError, nonce }: { initialError?: string; nonce?: string }) {
-  return signInMethod === "email" ? <EmailSignIn initialError={initialError} nonce={nonce} /> : <UniversitySignIn initialError={initialError} />;
+/** The page the student came for, or home when the address points anywhere else. */
+function safeDestination(next: string) {
+  try {
+    const url = new URL(next, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname + url.search : "/";
+  } catch {
+    return "/";
+  }
+}
+
+export function AuthPanel({ initialError, nonce, next }: { initialError?: string; nonce?: string; next: string }) {
+  return signInMethod === "email" ? <EmailSignIn initialError={initialError} nonce={nonce} next={next} /> : <UniversitySignIn initialError={initialError} />;
 }
 
 function UniversitySignIn({ initialError }: { initialError?: string }) {
@@ -31,7 +41,7 @@ function UniversitySignIn({ initialError }: { initialError?: string }) {
   );
 }
 
-function EmailSignIn({ initialError, nonce }: { initialError?: string; nonce?: string }) {
+function EmailSignIn({ initialError, nonce, next }: { initialError?: string; nonce?: string; next: string }) {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState(initialError);
@@ -65,7 +75,7 @@ function EmailSignIn({ initialError, nonce }: { initialError?: string; nonce?: s
     setError(undefined);
     setTask("verify");
     const result = await verifyCode(email, code).catch(() => offline);
-    if (result.ok) return window.location.assign("/");
+    if (result.ok) return window.location.assign(safeDestination(next));
     setTask(null);
     setError(result.message);
   }

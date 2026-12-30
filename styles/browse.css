@@ -8,7 +8,7 @@
 .board li:nth-child(1) .sheet { transform: rotate(-.7deg); }
 .board li:nth-child(3) .sheet { transform: rotate(.6deg); }
 .sheet::before { background: #fff; border-radius: 50%; box-shadow: 0 2px 2px rgb(0 0 0 / .35); content: ""; height: .7rem; left: calc(50% - .35rem); position: absolute; top: .55rem; width: .7rem; }
-.sheet h3 { font-size: clamp(1.75rem, 3.1vw, 2.75rem); font-stretch: 64%; font-weight: 820; line-height: .96; margin: 1rem 0 1.5rem; }
+.sheet h2 { font-size: clamp(1.75rem, 3.1vw, 2.75rem); font-stretch: 64%; font-weight: 820; line-height: .96; margin: 1rem 0 1.5rem; }
 .sheet-foot { align-items: end; display: flex; gap: 1rem; justify-content: space-between; }
 .sheet .price { font-size: 1.5rem; }
 .sheet .ends { color: var(--paper-ink); font-size: .9375rem; font-weight: 650; text-align: right; }

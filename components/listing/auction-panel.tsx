@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { dateAndTime, parseRupees, rupees } from "@/lib/format";
+import { bidCount, dateAndTime, parseRupees, rupees } from "@/lib/format";
 import { placeBid } from "@/lib/market/actions";
 import { useLiveAuction } from "@/lib/market/live";
 import type { AuctionState } from "@/lib/market/types";
@@ -35,7 +35,7 @@ export function AuctionPanel({ listingId, title, initial, canBid }: { listingId:
         </div>
         <div>
           <p><Ends at={auction.endsAt} onEnd={() => router.refresh()} /></p>
-          <p className="muted">{auction.bidCount === 1 ? "1 bid" : `${auction.bidCount} bids`}</p>
+          <p className="muted">{bidCount(auction.bidCount)}</p>
         </div>
       </div>
 

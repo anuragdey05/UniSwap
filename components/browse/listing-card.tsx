@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { askingPrice, conditionNames } from "@/lib/format";
+import { askingPrice, bidCount, conditionNames } from "@/lib/format";
 import type { ListingCard as Listing, ListingStatus } from "@/lib/market/types";
 import { ItemPicture } from "@/components/ui/bits";
 import { Ends } from "@/components/ui/ends";
@@ -21,7 +21,7 @@ export function ListingCard({ listing, own }: { listing: Listing; own?: boolean 
         <h3>{listing.title}</h3>
         <p className="card-meta">
           {auction && status === "published"
-            ? <>{auction.bidCount === 1 ? "1 bid" : `${auction.bidCount} bids`}, <Ends at={auction.endsAt} /></>
+            ? <>{bidCount(auction.bidCount)}, <Ends at={auction.endsAt} /></>
             : <>{conditionNames[listing.condition]}{listing.acceptsOffers && status === "published" ? ", takes offers" : ""}</>}
         </p>
       </Link>

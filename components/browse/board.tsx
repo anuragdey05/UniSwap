@@ -16,7 +16,7 @@ export function Board({ listings }: { listings: ListingCard[] }) {
           {listings.map((listing) => listing.auction && (
             <li key={listing.id}>
               <Link className="sheet paper" data-cat={listing.category.slug} href={`/listings/${listing.id}`}>
-                <h3>{listing.title}</h3>
+                <h2>{listing.title}</h2>
                 <span />
                 <div className="sheet-foot">
                   <div>

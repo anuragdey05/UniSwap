@@ -63,3 +63,7 @@ export const offerStatusNames: Record<OfferStatus, string> = {
 export const dealStatusNames: Record<DealStatus, string> = {
   pending_handoff: "Waiting for handoff", completed: "Completed", cancelled: "Cancelled", disputed: "Under review",
 };
+
+export function bidCount(count: number) {
+  return count === 0 ? "No bids yet" : count === 1 ? "1 bid" : `${count} bids`;
+}
