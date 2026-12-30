@@ -42,7 +42,9 @@ async function build(connections: { end(): Promise<void> }[]) {
       throw new Error(`${file}: ${error.message} (position ${error.position}) ${error.where ?? ""}`);
     });
   }
-  await pool.query(await readFile(new URL("supabase/seed.sql", root), "utf8"));
+  for (const file of ["categories.sql", "seed.sql"]) {
+    await pool.query(await readFile(new URL(`supabase/${file}`, root), "utf8"));
+  }
   await pool.query(
     "insert into public.institutions (name, slug, allowed_email_domain) values ('Other', 'other', 'other.edu')",
   );

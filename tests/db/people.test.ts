@@ -159,6 +159,63 @@ test("an admin can't decide a report about themselves, about another admin, or f
   assert.equal(code(await outside.resolveReport(report.id, "dismiss")), "not_found");
 });
 
+test("an admin can't decide a report they filed or a deal they are part of", async () => {
+  const [boss, second, seller] = [await admin(), await admin(), await db.person()];
+  const mine = value(await boss.buyNow((await db.fixedPrice(seller)).id));
+  value(await boss.submitReport({ dealId: mine.id }, "no_show"));
+  const filed = value(await second.listReports()).items.find((r) => r.dealId === mine.id)!;
+  assert.equal(code(await boss.resolveReport(filed.id, "complete_deal")), "not_allowed");
+  value(await second.resolveReport(filed.id, "cancel_deal"));
+
+  const other = value(await boss.buyNow((await db.fixedPrice(seller)).id));
+  value(await seller.submitReport({ dealId: other.id }, "no_show"));
+  const against = value(await second.listReports()).items.find((r) => r.dealId === other.id)!;
+  assert.equal(code(await boss.resolveReport(against.id, "dismiss")), "not_allowed");
+});
+
+test("a suspended seller's item does not go back on sale", async () => {
+  const [boss, seller, buyer] = [await admin(), await db.person(), await db.person()];
+  const listing = await db.fixedPrice(seller);
+  const deal = value(await buyer.buyNow(listing.id));
+  value(await buyer.submitReport({ userId: seller.id }, "scam"));
+  const report = value(await boss.listReports()).items.find((r) => r.person?.id === seller.id)!;
+  value(await boss.resolveReport(report.id, "suspend_person"));
+  value(await buyer.cancelDeal(deal.id, "Seller was suspended"));
+  assert.deepEqual(await db.sql("select status from public.listings where id = $1", [listing.id]), [{ status: "removed" }]);
+});
+
+test("a suspended buyer's offers are closed and can't be accepted", async () => {
+  const [boss, seller, buyer] = [await admin(), await db.person(), await db.person()];
+  const [first, second] = [await db.fixedPrice(seller), await db.fixedPrice(seller)];
+  const offer = value(await buyer.makeOffer(first.id, 100));
+  value(await seller.submitReport({ userId: buyer.id }, "scam"));
+  const report = value(await boss.listReports()).items.find((r) => r.person?.id === buyer.id)!;
+  value(await boss.resolveReport(report.id, "suspend_person"));
+  assert.equal(value(await seller.listOffers("seller")).items[0].status, "withdrawn");
+  assert.equal(code(await seller.answerOffer(offer.id, { action: "accept" })), "conflict");
+
+  // Suspended some other way, such as in the dashboard, with the offer still open.
+  const late = await db.person();
+  const open = value(await late.makeOffer(second.id, 100));
+  await db.sql("update public.profiles set status = 'suspended' where user_id = $1", [late.id]);
+  assert.equal(code(await seller.answerOffer(open.id, { action: "accept" })), "conflict");
+  assert.equal(code(await seller.answerOffer(open.id, { action: "counter", amount: 200 })), "conflict");
+  value(await seller.answerOffer(open.id, { action: "decline" }));
+});
+
+test("a student can send 30 messages a minute and 500 a day", async () => {
+  const [seller, buyer] = [await db.person(), await db.person()];
+  const chat = value(await buyer.startConversation((await db.fixedPrice(seller)).id));
+  value(await buyer.sendMessage(chat.id, "First"));
+  // Stand in for earlier messages without sending them.
+  await db.sql("update private.rate_limits set hits = 30 where user_id = $1 and action = 'send_message'", [buyer.id]);
+  assert.equal(code(await buyer.sendMessage(chat.id, "Too fast")), "rate_limited");
+  await db.sql(
+    `update private.rate_limits set hits = case action when 'send_message' then 1 else 500 end
+     where user_id = $1 and action like 'send_message%'`, [buyer.id]);
+  assert.equal(code(await buyer.sendMessage(chat.id, "Too many")), "rate_limited");
+});
+
 test("someone suspended while leading an auction does not win it", async () => {
   const [seller, bidder] = [await db.person(), await db.person()];
   const { id } = await db.auction(seller);

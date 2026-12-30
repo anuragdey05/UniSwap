@@ -45,7 +45,7 @@ cp .env.example .env.local   # add your Supabase URL and publishable key
 ```
 
 1. Apply the SQL in `supabase/migrations` to a Supabase project.
-2. Set your college name and email domain in `supabase/seed.sql`, then run it.
+2. Run `supabase/categories.sql`, then set your college name and email domain in `supabase/seed.sql` and run it.
 3. Create a private Cloudflare R2 bucket for photos and fill in the `R2_*` settings. `.env.example` explains every setting.
 4. Start the app with `npm run dev`.
 

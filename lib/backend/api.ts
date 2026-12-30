@@ -107,7 +107,10 @@ export function createBackend(client: RpcClient) {
     listMyBids: (options: PageOptions = {}) => call<Page<ListingCard>>("list_my_bids", page(options)),
 
     // Offers and deals
-    /** Fixed-price listings at their price, or an auction's buy-now price. */
+    /**
+     * Fixed-price listings at their price, or an auction's buy-now price.
+     * `rate_limited` after 10 a day, or while the buyer has 5 open deals.
+     */
     buyNow: (listingId: string) => call<Deal>("buy_now", { p_listing_id: listingId }),
     makeOffer: (listingId: string, amount: number) =>
       call<Offer>("make_offer", { p_listing_id: listingId, p_amount: amount }),

@@ -53,6 +53,11 @@ language sql stable security definer set search_path = '' as $$
   where l.id = p_offer.listing_id
 $$;
 
+create function private.is_active(p_user_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profiles where user_id = p_user_id and status = 'active')
+$$;
+
 -- Reserves the listing for a buyer. The caller holds the listing's lock and
 -- has checked that it is for sale.
 create function private.open_deal(
@@ -105,8 +110,12 @@ begin
   update public.transactions
   set status = 'cancelled', cancelled_at = now(), cancellation_reason = p_reason where id = p_deal.id;
   -- A finished auction can't resume, so the seller has to list the item again.
+  -- A suspended seller's item stays off the market.
   update public.listings
-  set status = case format when 'auction' then 'expired' else 'published' end::public.listing_status
+  set status = case
+    when not private.is_active(p_deal.seller_id) then 'removed'
+    when format = 'auction' then 'expired'
+    else 'published' end::public.listing_status
   where id = p_deal.listing_id;
   perform private.notify(person, 'deal_cancelled', p_deal.listing_id, p_deal.id, null, p_deal.agreed_price)
   from unnest(array[p_deal.buyer_id, p_deal.seller_id]) person
@@ -224,9 +233,7 @@ begin
     -- A bid may have extended the auction between the query and the lock.
     continue when auction.finalized_at is not null or auction.ends_at > clock_timestamp();
     -- Someone suspended while leading doesn't win.
-    if auction.reserve_met and exists (
-      select 1 from public.profiles where user_id = auction.highest_bidder_id and status = 'active'
-    ) then
+    if auction.reserve_met and private.is_active(auction.highest_bidder_id) then
       deal_id := private.open_deal(listing, auction.highest_bidder_id, 'auction', auction.current_price);
       perform private.notify(auction.highest_bidder_id, 'auction_won', listing.id, deal_id, null, auction.current_price);
       perform private.notify(listing.seller_id, 'auction_sold', listing.id, deal_id, null, auction.current_price);
@@ -245,12 +252,17 @@ create function public.buy_now(p_listing_id uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   me public.profiles := private.require_member();
-  listing public.listings := private.lock_listing(p_listing_id, me);
+  listing public.listings;
   auction public.auctions;
   deal public.transactions;
   new_id uuid;
-  price numeric := listing.price;
+  price numeric;
 begin
+  -- One purchase at a time per buyer, so parallel calls can't pass the limits,
+  -- which stop one student from reserving everything on sale.
+  perform pg_advisory_xact_lock(hashtextextended('buy:' || me.user_id, 0));
+  listing := private.lock_listing(p_listing_id, me);
+  price := listing.price;
   if listing.seller_id = me.user_id then
     perform private.fail('not_allowed', 'You can''t buy your own listing.');
   end if;
@@ -265,6 +277,12 @@ begin
     end if;
     price := auction.buy_now_price;
   end if;
+  -- Auctions won count too, but winning one is never refused.
+  if (select count(*) from public.transactions
+      where buyer_id = me.user_id and status in ('pending_handoff', 'disputed')) >= 5 then
+    perform private.fail('rate_limited', 'You have 5 open deals. Finish or cancel one before buying more.');
+  end if;
+  perform private.enforce_rate_limit('buy_now', 10, interval '1 day');
   new_id := private.open_deal(
     listing, me.user_id,
     case listing.format when 'auction' then 'buy_now' else 'fixed_price' end::public.transaction_source, price);
@@ -357,6 +375,9 @@ begin
   end if;
 
   perform private.require_unblocked(me.user_id, other);
+  if not private.is_active(other) then
+    perform private.fail('conflict', 'This person can''t trade at the moment.');
+  end if;
   if p_action = 'accept' then
     if listing.status <> 'published' then
       perform private.fail('conflict', 'This item is no longer available.');
