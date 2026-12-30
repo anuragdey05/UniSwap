@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-supabase="npx --yes supabase@3.8.0"
+supabase="npx supabase"
 photos=uniswap-e2e-photos
 photos_image=chrislusf/seaweedfs:latest
 
