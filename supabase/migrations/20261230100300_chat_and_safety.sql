@@ -253,11 +253,14 @@ end;
 $$;
 
 -- Reports.
-create function private.report_json(p_report public.reports) returns jsonb
+-- An admin never learns who reported them, or what they wrote.
+create function private.report_json(p_report public.reports, p_viewer uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
-    'id', p_report.id, 'reason', p_report.reason, 'details', p_report.details, 'status', p_report.status,
-    'reporter', private.person_json(p_report.reporter_id),
+    'id', p_report.id, 'reason', p_report.reason, 'status', p_report.status,
+    'details', case when p_report.person_id is distinct from p_viewer then p_report.details end,
+    'reporter', case when p_report.person_id is distinct from p_viewer
+      then private.person_json(p_report.reporter_id) end,
     'listing', private.listing_summary_json(p_report.listing_id),
     'person', private.person_json(p_report.person_id),
     'dealId', p_report.deal_id, 'createdAt', p_report.created_at)
@@ -317,9 +320,51 @@ begin
     order by 3, 2 limit page_size + 1
   )
   select coalesce(jsonb_agg(jsonb_build_object(
-    'key', key, 'id', id, 'item', private.report_json(r)
+    'key', key, 'id', id, 'item', private.report_json(r, me.user_id)
   ) order by key, id), '[]') into entries from page;
   return private.make_page(entries, page_size);
+end;
+$$;
+
+-- Suspends someone and clears what they leave behind: listings, offers and
+-- deals. Deals where someone confirmed the handoff stay open, because the item
+-- may have changed hands, unless it is the deal being decided (p_deal_id).
+create function private.suspend_person(p_user_id uuid, p_deal_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  listing public.listings;
+  deal public.transactions;
+begin
+  -- First, so that void_deal keeps this person's items off the market.
+  update public.profiles set status = 'suspended' where user_id = p_user_id;
+  for listing in
+    select * from public.listings l
+    where (l.seller_id = p_user_id and l.status = 'published')
+      or exists (select 1 from public.offers
+        where listing_id = l.id and buyer_id = p_user_id and status = 'pending')
+      or exists (select 1 from public.transactions
+        where listing_id = l.id and p_user_id in (buyer_id, seller_id)
+          and status in ('pending_handoff', 'disputed'))
+    order by id for no key update
+  loop
+    if listing.seller_id = p_user_id and listing.status = 'published' then
+      perform private.take_down(listing.id);
+    end if;
+    update public.offers set status = 'withdrawn', responded_at = now()
+    where listing_id = listing.id and buyer_id = p_user_id and status = 'pending';
+
+    select * into deal from public.transactions
+    where listing_id = listing.id and p_user_id in (buyer_id, seller_id)
+      and status in ('pending_handoff', 'disputed') for no key update;
+    if deal.id = p_deal_id or (deal.id is not null and not exists (
+      select 1 from public.handoff_confirmations where transaction_id = deal.id
+    )) then
+      perform private.void_deal(deal, 'Cancelled because an account was suspended.');
+      -- Nothing is left to decide in reports about this deal.
+      update public.reports set status = 'resolved', resolved_by = (select auth.uid()), resolved_at = now()
+      where deal_id = deal.id and status = 'open';
+    end if;
+  end loop;
 end;
 $$;
 
@@ -340,8 +385,11 @@ begin
   if me.user_id in (report.reporter_id, report.person_id) then
     perform private.fail('not_allowed', 'Another admin has to decide a report that involves you.');
   end if;
-  select * into listing from public.listings where id = report.listing_id for no key update;
-  select * into deal from public.transactions where id = report.deal_id for no key update;
+  -- Suspending locks every listing it touches itself, in order.
+  if p_decision is distinct from 'suspend_person' then
+    select * into listing from public.listings where id = report.listing_id for no key update;
+    select * into deal from public.transactions where id = report.deal_id for no key update;
+  end if;
 
   if p_decision in ('complete_deal', 'cancel_deal') then
     if deal.status is distinct from 'disputed' then
@@ -362,20 +410,7 @@ begin
     if person.role = 'admin' then
       perform private.fail('not_allowed', 'An admin can''t be suspended from a report.');
     end if;
-    update public.profiles set status = 'suspended' where user_id = person.user_id;
-    for listing in
-      select * from public.listings l
-      where (l.seller_id = person.user_id and l.status = 'published') or exists (
-        select 1 from public.offers where listing_id = l.id and buyer_id = person.user_id and status = 'pending')
-      order by id for no key update
-    loop
-      if listing.seller_id = person.user_id then
-        perform private.take_down(listing.id);
-      else
-        update public.offers set status = 'withdrawn', responded_at = now()
-        where listing_id = listing.id and buyer_id = person.user_id and status = 'pending';
-      end if;
-    end loop;
+    perform private.suspend_person(person.user_id, report.deal_id);
   elsif p_decision is distinct from 'dismiss' then
     perform private.fail('invalid_input', 'Unknown decision.');
   end if;
@@ -388,6 +423,6 @@ begin
     status = case p_decision when 'dismiss' then 'dismissed' else 'resolved' end::public.report_status,
     resolved_by = me.user_id, resolved_at = now()
   where id = report.id returning * into report;
-  return private.report_json(report);
+  return private.report_json(report, me.user_id);
 end;
 $$;

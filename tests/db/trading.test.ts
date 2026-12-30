@@ -299,6 +299,6 @@ test("clients cannot reach the tables behind the functions", async () => {
   const helpers = await db.sql(`
     select p.proname as name from pg_proc p
     where p.pronamespace = 'private'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')
-      and p.proname in ('open_deal', 'take_down', 'notify', 'complete_deal', 'void_deal', 'finalize_expired_auctions')`);
+      and p.proname in ('open_deal', 'take_down', 'suspend_person', 'notify', 'complete_deal', 'void_deal', 'finalize_expired_auctions')`);
   assert.deepEqual(helpers, []);
 });

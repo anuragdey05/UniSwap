@@ -167,7 +167,11 @@ export function createBackend(client: RpcClient) {
     /** Admins only. */
     listReports: ({ status = "open", ...options }: PageOptions & { status?: ReportStatus } = {}) =>
       call<Page<Report>>("list_reports", { p_status: status, ...page(options) }),
-    /** Admins only. */
+    /**
+     * Admins only. `suspend_person` also takes down the person's listings,
+     * withdraws their offers and cancels their open deals, except deals not
+     * in this report where someone already confirmed the handoff.
+     */
     resolveReport: (reportId: string, decision: ReportDecision) =>
       call<Report>("resolve_report", { p_report_id: reportId, p_decision: decision }),
   };
