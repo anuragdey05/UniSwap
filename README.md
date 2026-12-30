@@ -46,7 +46,7 @@ cp .env.example .env.local   # add your Supabase URL and publishable key
 ```
 
 1. Apply the SQL in `supabase/migrations` to a Supabase project.
-2. Set your college name and email domain in `supabase/seed.sql`, then run it.
+2. Run `supabase/categories.sql`, then set your college name and email domain in `supabase/seed.sql` and run it.
 3. Start the app with `npm run dev`.
 
 Run `npm run check` and `npm run build` before committing.
