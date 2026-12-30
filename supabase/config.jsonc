@@ -282,13 +282,18 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // The app asks for a code. The default emails contain only a link.
+      // "confirmation" goes out on a first sign-in, "magic_link" on later ones.
+      "template": {
+        "confirmation": {
+          "subject": "Your UniSwap code: {{ .Token }}",
+          "content_path": "./supabase/templates/sign-in-code.html"
+        },
+        "magic_link": {
+          "subject": "Your UniSwap code: {{ .Token }}",
+          "content_path": "./supabase/templates/sign-in-code.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {
