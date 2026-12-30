@@ -6,3 +6,9 @@ coverage/
 *.log
 *.tsbuildinfo
 .DS_Store
+
+# Terraform
+.terraform/
+*.tfstate*
+*.tfplan
+.vercel/

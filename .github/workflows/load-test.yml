@@ -1,0 +1,25 @@
+name: Load test
+
+# Run by hand. Uses a throwaway database on the runner, never the live site.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  campus:
+    name: 1,500 students
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+      - run: npm ci
+      - run: scripts/load-test.sh 120
