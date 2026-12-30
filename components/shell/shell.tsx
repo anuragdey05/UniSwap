@@ -4,6 +4,7 @@ import { Bell, ChatCircle, Handshake, Heart, MagnifyingGlass, Plus, SquaresFour 
 import Form from "next/form";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useLiveInbox } from "@/lib/market/live";
 import type { Viewer } from "@/lib/market/types";
 import { Avatar } from "@/components/ui/bits";
 import { ToastProvider } from "@/components/ui/toast";
@@ -14,6 +15,7 @@ function Count({ n, what }: { n: number; what: string }) {
 }
 
 export function Shell({ viewer, children }: { viewer: Viewer; children: React.ReactNode }) {
+  useLiveInbox(viewer.id);
   const path = usePathname();
   const q = useSearchParams().get("q") ?? "";
   const here = (href: string) => (href === "/" ? path === "/" : path.startsWith(href)) ? "page" as const : undefined;

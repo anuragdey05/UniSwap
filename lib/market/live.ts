@@ -4,17 +4,21 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { topics, type LiveEvents } from "@/lib/backend/types";
 import { createClient } from "@/lib/supabase/client";
-import { applyAuctionUpdate, toMessage, toNotification } from "./map";
+import { applyAuctionUpdate, toMessage } from "./map";
 import type { AuctionState, Message, Notification } from "./types";
 
 type Handlers<E> = { [K in keyof E]?: (payload: E[K]) => void };
+
+// A client gives back the old channel while it is still closing, so opening the
+// same topic again has to wait for that.
+const closing = new Map<string, Promise<unknown>>();
 
 /**
  * Listens to a private channel. Events sent while the connection was down are
  * lost, so a reconnect also reloads the page's server data.
  */
 function useChannel<E extends LiveEvents[keyof LiveEvents]>(
-  topic: string | null,
+  topic: string,
   handlers: Handlers<E>,
   { reloadOnConnect = false } = {},
 ) {
@@ -23,27 +27,36 @@ function useChannel<E extends LiveEvents[keyof LiveEvents]>(
   useEffect(() => { latest.current = handlers; });
 
   useEffect(() => {
-    if (!topic) return;
     const supabase = createClient();
-    const channel = supabase.channel(topic, { config: { private: true } });
-    for (const event of Object.keys(latest.current) as (keyof E & string)[]) {
-      channel.on("broadcast", { event }, ({ payload }) => latest.current[event]?.(payload as E[typeof event]));
-    }
-
-    let stopped = false;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
     let connectedBefore = reloadOnConnect;
-    // The database checks who may listen, so the student's token has to go first.
-    void supabase.realtime.setAuth().then(() => {
+    let stopped = false;
+
+    async function open() {
+      await closing.get(topic);
+      // The database checks who may listen, so the student's token has to go first.
+      await supabase.realtime.setAuth();
       if (stopped) return;
+      channel = supabase.channel(topic, { config: { private: true } });
+      for (const event of Object.keys(latest.current) as (keyof E & string)[]) {
+        channel.on("broadcast", { event }, ({ payload }) => latest.current[event]?.(payload as E[typeof event]));
+      }
       channel.subscribe((status) => {
         if (status !== "SUBSCRIBED" || stopped) return;
         if (connectedBefore) router.refresh();
         connectedBefore = true;
       });
-    });
+    }
+    // Without live updates the page still works, one reload behind.
+    open().catch(() => {});
+
     return () => {
       stopped = true;
-      void supabase.removeChannel(channel);
+      if (!channel) return;
+      const done = supabase.removeChannel(channel).catch(() => {}).finally(() => {
+        if (closing.get(topic) === done) closing.delete(topic);
+      });
+      closing.set(topic, done);
     };
   }, [topic, router, reloadOnConnect]);
 }
@@ -95,27 +108,16 @@ export function useLiveMessages(conversationId: string, initial: Message[]): Mes
     .sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt));
 }
 
-/** Newest first. */
-export function useLiveNotifications(initial: Notification[]): Notification[] {
+/** Keeps the header's counts, and any page showing messages or notifications, up to date. */
+export function useLiveInbox(viewerId: string) {
   const router = useRouter();
-  const [userId, setUserId] = useState<string | null>(null);
-  const [live, setLive] = useState<Notification[]>([]);
-
-  useEffect(() => {
-    let stopped = false;
-    void createClient().auth.getSession().then(({ data }) => {
-      if (!stopped) setUserId(data.session?.user.id ?? null);
-    });
-    return () => { stopped = true; };
-  }, []);
-
-  useChannel<LiveEvents["user"]>(userId && topics.user(userId), {
-    notification_created: (notification) => {
-      setLive((current) => merge([toNotification(notification)], current));
-      router.refresh();
-    },
+  useChannel<LiveEvents["user"]>(topics.user(viewerId), {
+    notification_created: () => router.refresh(),
     message_received: () => router.refresh(),
   });
-  // The server's copy comes first because it knows what has been read.
-  return merge(initial, live).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+}
+
+/** Newest first. The header's useLiveInbox reloads these when one arrives. */
+export function useLiveNotifications(initial: Notification[]): Notification[] {
+  return initial;
 }

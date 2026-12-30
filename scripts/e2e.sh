@@ -18,7 +18,7 @@ trap stop EXIT
 
 $supabase start -x studio,imgproxy,edge-runtime,logflare,vector,postgres-meta,supavisor,storage-api >/dev/null
 $supabase db reset --local >/dev/null
-eval "$($supabase status -o env | grep -E '^(API_URL|DB_URL|PUBLISHABLE_KEY|SECRET_KEY|INBUCKET_URL|MAILPIT_URL)=')"
+eval "$($supabase status -o env | grep -E '^(API_URL|PUBLISHABLE_KEY|SECRET_KEY|MAILPIT_URL)=')"
 
 if ! docker inspect "$photos" >/dev/null 2>&1; then
   docker run -d --name "$photos" -p 127.0.0.1:9100:8333 "$photos_image" server -s3 -dir=/data >/dev/null
@@ -39,7 +39,7 @@ export NEXT_PUBLIC_TURNSTILE_SITE_KEY=
 export R2_ENDPOINT=http://localhost:9100 R2_BUCKET=photos
 export R2_ACCESS_KEY_ID=e2e-key R2_SECRET_ACCESS_KEY=e2e-secret
 export SUPABASE_SECRET_KEY="$SECRET_KEY" CRON_SECRET=e2e-cron-secret
-export E2E_DB_URL="$DB_URL" E2E_MAIL_URL="${MAILPIT_URL:-$INBUCKET_URL}"
+export E2E_DB_CONTAINER=supabase_db_UniSwap E2E_MAIL_URL="$MAILPIT_URL"
 
 npm run build
 npx playwright test "$@"
