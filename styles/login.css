@@ -1,0 +1,19 @@
+.login { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(24rem, .85fr); min-height: 100dvh; }
+.login-board { background: var(--baize); color: var(--on-baize); display: grid; gap: 2rem; grid-template-rows: auto 1fr auto; overflow: hidden; padding: clamp(1.25rem, 3.5vw, 3rem); }
+.login-notices { align-content: center; display: grid; gap: 1.25rem; grid-template-columns: repeat(6, 1fr); max-width: 46rem; }
+.login-notices li { box-shadow: 0 2px 0 rgb(0 0 0 / .18); display: grid; gap: 1.25rem; grid-column: span 3; padding: 1.25rem; }
+.login-notices li:first-child { grid-column: 1 / -1; padding: 1.75rem; transform: rotate(-.6deg); }
+.login-notices li:last-child { transform: rotate(.8deg); }
+.login-notices h1 { font-size: clamp(2.75rem, 6vw, 5.25rem); font-stretch: 62%; font-weight: 850; line-height: .9; }
+.login-notices strong { font-size: 1.5rem; font-stretch: 68%; font-weight: 800; line-height: 1; }
+.login-notices p { color: var(--paper-ink); max-width: 30rem; }
+.login-form { align-content: center; display: grid; justify-items: center; padding: 2.5rem var(--gutter); }
+.login-form form { display: grid; gap: 1.125rem; max-width: 24rem; width: 100%; }
+.login-form .code { font-size: 1.5rem; font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: .3em; }
+@media (max-width: 860px) {
+  .login { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .login-board { gap: 1.25rem; }
+  .login-notices li:not(:first-child) { display: none; }
+  .login-notices li:first-child { padding: 1.5rem 1.25rem; }
+  .login-form { align-content: start; }
+}

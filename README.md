@@ -11,8 +11,7 @@ Buy, sell and auction things within your college, with fixed-price listings, off
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%7C%20Auth%20%7C%20Realtime-3FCF8E?logo=supabase&logoColor=white)
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
 
-<!-- Add a screenshot of the discovery page: docs/screenshots/01-discover.png -->
-<!-- <img src="docs/screenshots/01-discover.png" alt="UniSwap discovery page" width="820"/> -->
+<img src="docs/screenshots/01-discover.png" alt="UniSwap browse page with auctions ending soon and the latest listings" width="820"/>
 
 </div>
 

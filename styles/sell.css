@@ -1,0 +1,27 @@
+.sell { display: grid; gap: 2.5rem; }
+.sell section { display: grid; gap: 1.125rem; }
+.sell section + section { border-top: 1px solid var(--line); padding-top: 2rem; }
+.photos { display: grid; gap: .625rem; grid-template-columns: repeat(5, 1fr); }
+.photos li { aspect-ratio: 1; background: var(--sunk); overflow: hidden; position: relative; }
+.photos img { height: 100%; object-fit: cover; width: 100%; }
+.photos .photo-tools { bottom: 0; display: flex; justify-content: space-between; left: 0; position: absolute; right: 0; }
+.photos .photo-tools button { align-items: center; background: rgb(8 28 22 / .82); border: 0; color: #fff; display: inline-flex; height: 2.5rem; justify-content: center; width: 2.5rem; }
+.photos .cover { background: rgb(8 28 22 / .82); color: #fff; font-size: .8125rem; left: 0; padding: .15rem .45rem; position: absolute; top: 0; }
+.photo-add { align-content: center; aspect-ratio: 1; border: 1.5px dashed var(--field-line); border-radius: var(--r); cursor: pointer; display: grid; font-weight: 600; gap: .25rem; justify-items: center; text-align: center; }
+.photo-add:hover { background: var(--sunk); }
+.photo-add:focus-within { outline: 3px solid var(--link); outline-offset: 2px; }
+.choice { display: grid; gap: .75rem; grid-template-columns: 1fr 1fr; }
+.choice label { border: 1px solid var(--field-line); border-radius: var(--r); cursor: pointer; display: flex; gap: .625rem; padding: .875rem; }
+.choice label:has(:checked) { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); }
+.choice label:has(:focus-visible) { outline: 3px solid var(--link); outline-offset: 2px; }
+.choice label:has(:disabled) { cursor: not-allowed; opacity: .55; }
+.choice input { accent-color: var(--action); flex: none; height: 1.25rem; margin: .125rem 0 0; width: 1.25rem; }
+.choice strong, .choice small { display: block; }
+.choice small { color: var(--soft); font-size: .875rem; }
+.sell-foot { background: var(--page); border-top: 1px solid var(--line); bottom: 0; display: grid; gap: .5rem; padding: 1rem 0; position: sticky; z-index: 5; }
+@media (max-width: 860px) { .sell-foot { bottom: calc(3.75rem + env(safe-area-inset-bottom)); } }
+@media (max-width: 640px) {
+  .photos { grid-template-columns: repeat(3, 1fr); }
+  .sell-foot .btn { flex: 1; }
+}
+@media (max-width: 420px) { .choice { grid-template-columns: 1fr; } }
