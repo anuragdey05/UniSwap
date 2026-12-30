@@ -84,3 +84,77 @@ test("a bid made while the live connection is still opening is not missed", asyn
   connect();
   await expect(watcher.page.getByText("1 bid", { exact: true })).toBeVisible();
 });
+
+test("chat keeps its place, its focus and its layout on a phone", async ({ browser }) => {
+  const [seller, buyer] = await Promise.all([student(browser, "typist"), student(browser, "phone")]);
+  const path = await sell(seller.page, { title: "Guitar" });
+  const { page } = buyer;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(path);
+  await page.getByRole("button", { name: "Message seller" }).click();
+  await page.waitForURL(/\/messages\/[0-9a-f-]{36}$/);
+  await seller.page.goto(new URL(page.url()).pathname);
+
+  const box = (p: typeof page) => p.getByRole("textbox", { name: "Message", exact: true });
+  const send = (p: typeof page) => p.getByRole("button", { name: "Send", exact: true });
+  const text = (p: typeof page, message: string) => p.getByRole("log", { name: "Messages" }).getByText(message);
+
+  // A long link stays inside the box, and Send stays on the screen.
+  await box(page).fill(`https://example.com/${"a1b2c3d4e5".repeat(15)}`);
+  await expect(send(page)).toBeInViewport({ ratio: 1 });
+  await send(page).click();
+  await expect(box(page)).toBeFocused();
+  for (let n = 1; n <= 12; n++) {
+    await box(page).fill(`Line ${n}\nand more`);
+    await box(page).press("Enter");
+  }
+  await expect(text(page, "Line 12")).toBeInViewport();
+
+  // The screen gets shorter when the keyboard opens. The newest message stays in view.
+  await page.setViewportSize({ width: 390, height: 500 });
+  await expect(text(page, "Line 12")).toBeInViewport({ ratio: 1 });
+
+  // Someone reading older messages is told about a new one and not moved.
+  await page.getByRole("log", { name: "Messages" }).evaluate((log) => log.scrollTo({ top: 0 }));
+  await expect(text(seller.page, "Line 12")).toBeVisible();
+  await box(seller.page).fill("Are you there?");
+  await box(seller.page).press("Enter");
+  await page.getByRole("button", { name: "New message below" }).click();
+  await expect(text(page, "Are you there?")).toBeInViewport({ ratio: 1 });
+});
+
+test("messages sent while the connection was lost appear when it returns", async ({ browser }) => {
+  const [seller, buyer] = await Promise.all([student(browser, "steady"), student(browser, "tunnel")]);
+  const path = await sell(seller.page, { title: "Umbrella" });
+  const { page } = buyer;
+
+  let restore = () => {};
+  let allowed = Promise.resolve();
+  let drop = async () => {};
+  await page.routeWebSocket(/\/realtime\//, async (socket) => {
+    await allowed;
+    socket.connectToServer();
+    drop = () => socket.close();
+  });
+  await page.goto(path);
+  await page.getByRole("button", { name: "Message seller" }).click();
+  await page.waitForURL(/\/messages\/[0-9a-f-]{36}$/);
+  await seller.page.goto(new URL(page.url()).pathname);
+
+  const say = async (message: string) => {
+    await seller.page.getByRole("textbox", { name: "Message", exact: true }).fill(message);
+    await seller.page.getByRole("button", { name: "Send", exact: true }).click();
+  };
+  const log = page.getByRole("log", { name: "Messages" });
+  await say("Before the tunnel");
+  await expect(log.getByText("Before the tunnel")).toBeVisible();
+
+  allowed = new Promise((resolve) => { restore = resolve; });
+  await drop();
+  await say("In the tunnel");
+  await expect(seller.page.getByText("In the tunnel").first()).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(log.getByText("In the tunnel")).toHaveCount(0);
+  restore();
+  await expect(log.getByText("In the tunnel")).toHaveCount(1, { timeout: 15_000 });
+});
