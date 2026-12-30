@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { blockPerson, signOut, updateProfile } from "@/lib/market/actions";
 import { Dialog } from "@/components/ui/dialog";
@@ -8,13 +9,14 @@ import { ReportButton } from "@/components/ui/report";
 import { useToast } from "@/components/ui/toast";
 import { useSubmit } from "@/components/ui/use-submit";
 
-export function MyProfileTools({ name, bio, email }: { name: string; bio: string | null; email: string }) {
+export function MyProfileTools({ name, bio, email, isAdmin }: { name: string; bio: string | null; email: string; isAdmin: boolean }) {
   const [open, setOpen] = useState(false);
   const { pending, error, fieldErrors, submit } = useSubmit();
   const toast = useToast();
   return (
     <div className="btn-row">
       <button type="button" className="btn" onClick={() => setOpen(true)}>Edit profile</button>
+      {isAdmin && <Link className="btn" href="/admin/reports">Reports</Link>}
       <form action={signOut}><button className="btn">Sign out</button></form>
       <Dialog open={open} onClose={() => setOpen(false)} title="Edit profile">
         <form className="stack" onSubmit={(event) => {

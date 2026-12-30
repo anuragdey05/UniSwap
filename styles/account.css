@@ -27,3 +27,7 @@
   .rows > li { grid-template-columns: 3.5rem minmax(0, 1fr); }
   .rows .end { grid-column: 2; text-align: left; }
 }
+.reports > li { border-top: 1px solid var(--line); padding: 1.5rem 0; }
+.reports > li:first-child { border-top: 0; padding-top: 0; }
+.reports .btn-row { margin-top: .5rem; }
+.reports .prose { padding: .25rem 0; }

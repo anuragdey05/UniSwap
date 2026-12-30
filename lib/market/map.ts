@@ -1,7 +1,7 @@
 import type * as B from "@/lib/backend/types";
 import type {
   AuctionState, Category, ConversationSummary, Deal, ListingCard, Message, Notification, Offer,
-  Person, Photo, Review, SellerSummary,
+  Person, Photo, Report, ReportDecision, Review, SellerSummary,
 } from "./types";
 
 // Turns what the database returns into what the screens show.
@@ -159,6 +159,42 @@ export async function toConversation(c: B.Conversation, sign: SignPhoto): Promis
 export const toReview = async (r: B.Review, sign: SignPhoto): Promise<Review> => ({
   id: r.id, author: await toPerson(r.author, sign), rating: r.rating, body: r.comment, createdAt: r.createdAt,
 });
+
+/** What an admin can decide. The database checks each decision again. */
+function reportDecisions(r: B.Report): ReportDecision[] {
+  if (r.status !== "open") return [];
+  const decisions: ReportDecision[] = [];
+  // An item stays reserved for as long as its deal is undecided.
+  if (r.dealId && r.listing?.status === "reserved") decisions.push("complete_deal", "cancel_deal");
+  if (r.listing && ["published", "expired"].includes(r.listing.status)) decisions.push("remove_listing");
+  if (r.person) decisions.push("suspend_person");
+  return [...decisions, "dismiss"];
+}
+
+export async function toReport(r: B.Report, viewerId: string, sign: SignPhoto): Promise<Report> {
+  const myPart = r.person?.id === viewerId ? "reported" : r.reporter.id === viewerId ? "reporter" : null;
+  // An admin who is reported must not learn from this page who reported them.
+  const hidden = myPart === "reported";
+  return {
+    id: r.id,
+    about: r.dealId ? "deal" : r.listing ? "listing" : "person",
+    status: r.status,
+    createdAt: r.createdAt,
+    reason: r.reason === "prohibited_item" ? "prohibited" : r.reason,
+    listing: r.listing && {
+      id: r.listing.id,
+      title: r.listing.title,
+      status: r.listing.status,
+      photo: await maybePhoto(r.listing.coverImage, sign),
+      category: toCategory(r.listing.category),
+    },
+    person: r.person && await toPerson(r.person, sign),
+    reporter: hidden ? null : await toPerson(r.reporter, sign),
+    details: hidden ? null : r.details,
+    myPart,
+    decisions: myPart ? [] : reportDecisions(r),
+  };
+}
 
 const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 });
 

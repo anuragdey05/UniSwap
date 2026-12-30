@@ -6,7 +6,7 @@ import type * as B from "@/lib/backend/types";
 import { createClient } from "@/lib/supabase/server";
 import { toMessage } from "./map";
 import { getSession } from "./session";
-import type { ActionResult, ListingInput, Message, ReportReason } from "./types";
+import type { ActionResult, ListingInput, Message, ReportDecision, ReportReason } from "./types";
 
 // Writes for the screens. The database checks every rule again, as the signed-in
 // student. Expected failures are returned with a message to show, never thrown.
@@ -192,14 +192,21 @@ export async function blockPerson(personId: string, blocked: boolean): Promise<A
   return finish(await backend.setBlocked(personId, blocked));
 }
 
-export async function report(target: { type: "listing" | "person"; id: string }, reason: ReportReason, details: string | null): Promise<ActionResult> {
+/** Reporting a deal pauses it until an admin decides. */
+export async function report(target: { type: "listing" | "person" | "deal"; id: string }, reason: ReportReason, details: string | null): Promise<ActionResult> {
   const { backend } = await getSession();
   const result = await backend.submitReport(
-    target.type === "listing" ? { listingId: target.id } : { userId: target.id },
+    target.type === "listing" ? { listingId: target.id } : target.type === "deal" ? { dealId: target.id } : { userId: target.id },
     reason === "prohibited" ? "prohibited_item" : reason,
     details?.trim() || null,
   );
-  return result.ok ? done : fail(result.error.message);
+  return finish(result);
+}
+
+/** Admins only. The database refuses anyone else, and an admin who is part of the report. */
+export async function resolveReport(reportId: string, decision: ReportDecision): Promise<ActionResult> {
+  const { backend } = await getSession();
+  return finish(await backend.resolveReport(reportId, decision));
 }
 
 export async function signOut(): Promise<void> {

@@ -10,6 +10,7 @@ import { MessageButton } from "@/components/listing/message-button";
 import { Thumb } from "@/components/ui/bits";
 import { Dialog } from "@/components/ui/dialog";
 import { TextArea } from "@/components/ui/field";
+import { ReportButton } from "@/components/ui/report";
 import { useToast } from "@/components/ui/toast";
 import { useSubmit } from "@/components/ui/use-submit";
 
@@ -38,6 +39,7 @@ export function DealRow({ deal }: { deal: Deal }) {
         {waiting && !deal.confirmedByMe && <button type="button" className="btn btn-main" onClick={() => setOpen("confirm")}>I {verb} it</button>}
         {waiting && <MessageButton listingId={listing.id} buyerId={role === "seller" ? other.id : undefined}>Message {other.name.split(" ")[0]}</MessageButton>}
         {waiting && !deal.confirmedByMe && !deal.confirmedByOther && <button type="button" className="btn" onClick={() => setOpen("cancel")}>Cancel deal</button>}
+        {waiting && <ReportButton type="deal" id={deal.id} label="Report a problem" />}
         {deal.status === "completed" && !deal.reviewedByMe && <button type="button" className="btn" onClick={() => setOpen("review")}>Leave a review</button>}
       </div>
       <Dialog open={open === "confirm"} onClose={close} title={role === "buyer" ? "Did you get the item?" : "Did you hand it over?"}><ConfirmForm deal={deal} verb={verb} onDone={close} /></Dialog>

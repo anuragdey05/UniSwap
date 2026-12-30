@@ -4,12 +4,12 @@ import type { Result } from "@/lib/backend/types";
 import { signView } from "@/lib/photos/storage";
 import {
   toAuction, toCard, toCategory, toConversation, toDeal, toMessage, toNotification, toOffer,
-  toPerson, toPhoto, toReview, toSeller,
+  toPerson, toPhoto, toReport, toReview, toSeller,
 } from "./map";
 import { getSession } from "./session";
 import type {
   Activity, Category, Conversation, ConversationSummary, EditableListing, ListingCard,
-  ListingDetail, ListingFilters, Notification, Page, Profile, Viewer,
+  ListingDetail, ListingFilters, Notification, Page, Profile, Report, ReportStatus, Viewer,
 } from "./types";
 
 // Reads for the pages. Null means "not found or not allowed". A failure of the
@@ -44,6 +44,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     campus: me.institution.name,
     unreadMessages: me.unreadConversations,
     unreadNotifications: me.unreadNotifications,
+    isAdmin: me.role === "admin",
   };
 });
 
@@ -202,4 +203,15 @@ export async function getProfile(id: string): Promise<Profile | null> {
 export async function getNotifications(): Promise<Notification[]> {
   const { backend } = await getSession();
   return required(await backend.listNotifications({ limit: LIST_LIMIT })).items.map(toNotification);
+}
+
+/** Reports from this campus, newest first. Null when the viewer isn't an admin. */
+export async function getReports(status: ReportStatus, cursor?: string): Promise<Page<Report> | null> {
+  const { userId, backend } = await getSession();
+  const page = optional(await backend.listReports({ status, cursor }));
+  if (!userId || !page) return null;
+  return {
+    items: await Promise.all(page.items.map((r) => toReport(r, userId, signView))),
+    nextCursor: page.nextCursor,
+  };
 }

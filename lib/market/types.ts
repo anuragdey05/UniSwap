@@ -33,6 +33,7 @@ export type Viewer = Person & {
   campus: string;
   unreadMessages: number;
   unreadNotifications: number;
+  isAdmin: boolean;
 };
 
 export type AuctionSummary = {
@@ -226,4 +227,25 @@ export type EditableListing = Omit<ListingInput, "publish" | "id"> & {
   termsLocked: boolean;
 };
 
-export type ReportReason = "prohibited" | "misleading" | "scam" | "harassment" | "other";
+export type ReportReason = "prohibited" | "misleading" | "scam" | "harassment" | "no_show" | "other";
+export type ReportStatus = "open" | "resolved" | "dismissed";
+export type ReportDecision = "dismiss" | "remove_listing" | "suspend_person" | "complete_deal" | "cancel_deal";
+
+/** A report as an admin sees it. */
+export type Report = {
+  id: string;
+  about: "listing" | "person" | "deal";
+  status: ReportStatus;
+  createdAt: string;
+  reason: ReportReason;
+  listing: { id: string; title: string; photo: Photo | null; category: Category; status: ListingStatus } | null;
+  /** The student the report is about. */
+  person: Person | null;
+  /** Null when the report is about the admin reading it, and so are the details. */
+  reporter: Person | null;
+  details: string | null;
+  /** Set when this admin can't decide it, because they sent it or it is about them. */
+  myPart: "reporter" | "reported" | null;
+  /** What this admin can decide. Empty when the report is closed or involves them. */
+  decisions: ReportDecision[];
+};

@@ -30,7 +30,7 @@ export default async function PersonPage({ params }: PageProps<"/people/[id]">) 
           {profile.rating !== null && <p><Stars rating={profile.rating} /> {profile.rating} from {profile.ratingCount} {profile.ratingCount === 1 ? "review" : "reviews"}</p>}
           {profile.bio && <p className="prose">{profile.bio}</p>}
         </div>
-        {profile.isMe ? <MyProfileTools name={profile.name} bio={profile.bio} email={viewer.email} /> : <PersonTools id={profile.id} name={profile.name} blocked={profile.blockedByMe} />}
+        {profile.isMe ? <MyProfileTools name={profile.name} bio={profile.bio} email={viewer.email} isAdmin={viewer.isAdmin} /> : <PersonTools id={profile.id} name={profile.name} blocked={profile.blockedByMe} />}
       </div>
 
       <section className="group">

@@ -34,6 +34,7 @@ export function Shell({ viewer, children }: { viewer: Viewer; children: React.Re
             <Link href="/saved" aria-current={here("/saved")}>Saved</Link>
             <Link href="/activity" aria-current={here("/activity")}>Activity</Link>
             <Link href="/messages" aria-current={here("/messages")}>Messages<Count n={viewer.unreadMessages} what="unread" /></Link>
+            {viewer.isAdmin && <Link href="/admin/reports" aria-current={here("/admin")}>Reports</Link>}
             <Link className="btn" href="/sell">Sell an item</Link>
             <Link className="btn-icon keep" href="/notifications" aria-current={here("/notifications")}>
               <Bell size={22} weight="bold" aria-hidden="true" /><span className="visually-hidden">Notifications</span><Count n={viewer.unreadNotifications} what="unread" />

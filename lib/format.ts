@@ -1,4 +1,4 @@
-import type { DealStatus, ItemCondition, ListingCard, OfferStatus } from "./market/types";
+import type { DealStatus, ItemCondition, ListingCard, OfferStatus, ReportReason } from "./market/types";
 
 /** Dates are shown in campus time so the server and every phone agree. */
 const TIME_ZONE = "Asia/Kolkata";
@@ -67,3 +67,8 @@ export const dealStatusNames: Record<DealStatus, string> = {
 export function bidCount(count: number) {
   return count === 0 ? "No bids yet" : count === 1 ? "1 bid" : `${count} bids`;
 }
+
+export const reportReasonNames: Record<ReportReason, string> = {
+  prohibited: "The item isn't allowed", misleading: "The description is misleading", scam: "It looks like a scam",
+  harassment: "Harassment or abuse", no_show: "They didn't turn up", other: "Something else",
+};
